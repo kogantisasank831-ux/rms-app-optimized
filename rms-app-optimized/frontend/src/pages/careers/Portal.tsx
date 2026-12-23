@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { listJobs } from "../../api/endpoints/careers";
 import { useAuth } from "../../auth/AuthContext";
+import { PRODUCT_NAME } from "../../brand";
 import { BrandLogo, Ic, Icon } from "../../components/brand";
 import { InlineLoader } from "../../components/InlineLoader";
 
@@ -64,8 +65,8 @@ export default function Portal() {
         <div className="ring" style={{ position: "absolute", width: 520, height: 520, right: -110, top: -110 }} />
         <div className="in">
           <div className="eyebrow anim"><i /> We're hiring <i /></div>
-          <h1 className="anim" style={{ animationDelay: "120ms" }}>Do the best work of your career.<br /><span className="sky">Build what decides.</span></h1>
-          <p className="anim" style={{ animationDelay: "200ms" }}>Join the team behind mcube — data science, engineering and consulting for the world's most demanding industries.</p>
+          <h1 className="anim" style={{ animationDelay: "120ms" }}>Do the best work of your career.<br /><span className="sky">Build what's next.</span></h1>
+          <p className="anim" style={{ animationDelay: "200ms" }}>Search open roles by skill, team or location, and apply in minutes.</p>
 
           <div className="cp-search anim" style={{ animationDelay: "300ms" }}>
             <div className="cp-field f" style={{ borderRight: "1px solid var(--line-2)" }}>
@@ -151,7 +152,7 @@ export default function Portal() {
         <div className="in">
           <BrandLogo tag="Careers" />
           <span>Sign up once — our agents screen your application and keep you posted at every step.</span>
-          <span>© 2026 TCG Digital · DataAlchemists ATS</span>
+          <span>© 2026 {PRODUCT_NAME}</span>
         </div>
       </footer>
     </div>

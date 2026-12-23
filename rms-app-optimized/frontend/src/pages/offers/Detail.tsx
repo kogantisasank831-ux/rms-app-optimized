@@ -106,7 +106,7 @@ const toForm = (app: Application, o?: Offer | null): Form => ({
   monthly_gross: o?.monthly_gross ?? "",
   ctc_annual: o?.ctc_annual ?? "",
   joining_date: o?.joining_date ?? "",
-  work_location: o?.work_location ?? "Kolkata",
+  work_location: o?.work_location ?? "",
   valid_until: o?.valid_until ?? "",
 });
 

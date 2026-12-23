@@ -4,8 +4,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { applyToJob, getJob, listJobs, myPortal, respondToOffer, type PortalApplication } from "../../api/endpoints/careers";
 import { useAuth } from "../../auth/AuthContext";
-import { Ic, Icon, TcgLogo } from "../../components/brand";
-import { CareersLoaderMark } from "./CareersLoaderMark";
+import { BRAND_NAME, BRAND_SUFFIX, PRODUCT_NAME } from "../../brand";
+import { Ic, Icon, BrandLogo } from "../../components/brand";
+import { LoaderMark } from "../../components/LoaderMark";
 import { jobCategory, writeJobCache } from "./jobCache";
 
 const MILESTONES = [
@@ -169,8 +170,8 @@ export default function Dashboard() {
       {!hidden && (
         <div className={`loader${leaving ? " is-leaving" : ""}`} role="status" aria-live="polite">
           <div className="loader-inner">
-            <CareersLoaderMark />
-            <div className="loader-wordmark">tcg<span>digital</span></div>
+            <LoaderMark />
+            <div className="loader-wordmark">{BRAND_NAME}<span>{BRAND_SUFFIX}</span></div>
             <h1 className="loader-title">Find work that moves ideas forward</h1>
             <p className={`loader-message${swap ? " swap" : ""}`}>{LOADER_MESSAGES[msgIndex]}</p>
             <div className="loader-progress" aria-hidden="true" />
@@ -180,9 +181,8 @@ export default function Dashboard() {
 
       <div className={`app${leaving || hidden ? " is-ready" : ""}`} aria-hidden={leaving || hidden ? undefined : true}>
         <header className="header">
-          <a className="brand" href="/careers" onClick={(e) => { e.preventDefault(); navigate("/careers"); }} aria-label="TCG Digital Careers home">
-            <TcgLogo />
-            <span className="careers-badge">Careers</span>
+          <a className="brand" href="/careers" onClick={(e) => { e.preventDefault(); navigate("/careers"); }} aria-label={`${PRODUCT_NAME} careers home`}>
+            <BrandLogo tag="Careers" />
           </a>
 
           <label className="header-search" aria-label="Search open roles">
@@ -303,7 +303,7 @@ export default function Dashboard() {
         </main>
 
         <footer className="footer">
-          <div>© 2026 TCG Digital Careers</div>
+          <div>© 2026 {PRODUCT_NAME}</div>
           <div>Privacy · Accessibility · Candidate support</div>
         </footer>
       </div>

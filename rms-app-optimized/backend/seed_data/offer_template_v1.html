@@ -7,8 +7,7 @@
     @page { size: A4; margin: 20mm 22mm; }
     body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1a1a1a; font-size: 10.5pt; line-height: 1.5; }
     .brand { text-align: center; margin-bottom: 6px; }
-    .brand .logo { font-size: 15pt; font-weight: 800; letter-spacing: 3px; color: #2b7a2b; }
-    .brand .logo span { color: #1a5fb4; }
+    .brand .logo { font-size: 15pt; font-weight: 800; letter-spacing: 1px; color: #174263; }
     .brand .rule { border-bottom: 1px solid #cfd6e0; margin-top: 6px; }
     .confidential { text-align: center; font-weight: 700; text-decoration: underline; letter-spacing: .5px; margin: 22px 0 26px; }
     .date { margin-bottom: 16px; }
@@ -32,7 +31,7 @@
 </head>
 <body>
   <div class="brand">
-    <div class="logo">TCG <span>DIGITAL</span></div>
+    <div class="logo">{{ company_name | e }}</div>
     <div class="rule"></div>
   </div>
 
@@ -79,20 +78,19 @@
   <p>Yours sincerely,</p>
 
   <div class="sign">
-    <div class="name">Jagat Mohan Sarkar</div>
-    <div class="title">Head Human Capital, Development &amp; Transformation</div>
+    <div class="name">{{ signatory_name | e }}</div>
+    <div class="title">{{ signatory_title | e }}</div>
   </div>
 
   <div class="accept">
-    <p>I accept the offer and will join TCG Digital Solutions Pvt. Ltd. on or before <span class="line"></span>.</p>
+    <p>I accept the offer and will join {{ company_name | e }} on or before <span class="line"></span>.</p>
     <div class="sig">SIGNATURE <span class="line"></span>&nbsp;&nbsp;&nbsp;DATE <span class="line"></span></div>
   </div>
 
   <div class="footer">
-    <div class="co">TCG Digital Solutions Private Limited</div>
-    <div>(Formerly known as SkyTECH Solutions Private Limited)</div>
-    <div>Registered Office: BIPPL, Building-Omega, 16th Floor, Block-EP &amp; GP Sector-V, Salt Lake Electronics Complex, Kolkata 700091</div>
-    <div>Telephone No.: +91-33 4051-7000 / 7300 | Fax No.: +91-33-4051-7297 | Email: info@tcg-digital.com</div>
+    <div class="co">{{ company_name | e }}</div>
+    {% if company_address %}<div>{{ company_address | e }}</div>{% endif %}
+    {% if company_contact %}<div>{{ company_contact | e }}</div>{% endif %}
     <div class="ref">Offer Reference: {{ offer_code }} · Issued by {{ hr_name }}</div>
   </div>
 </body>

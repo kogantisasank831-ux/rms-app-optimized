@@ -1,15 +1,7 @@
 // Shared brand chrome + icon set for the auth screens and career portal.
 import type { ReactNode } from "react";
 
-/**
- * Official TCG Digital site logo (gear-C + gold spark + "tcgdigital" wordmark),
- * sourced verbatim from tcgdigital.com. Full-color variant for light backgrounds;
- * pass `white` for dark backgrounds. Used in the careers navigation bars.
- */
-export function TcgLogo({ white = false, className = "" }: { white?: boolean; className?: string }) {
-  const src = white ? "/brand/tcg-logo-white.webp" : "/brand/tcg-logo-fullcolor.webp";
-  return <img className={`tcg-site-logo ${className}`.trim()} src={src} alt="TCG Digital" />;
-}
+import { BRAND_NAME, BRAND_SUFFIX } from "../brand";
 
 export function BrandLogo({ dark = false, tag = "Agentic ATS" }: { dark?: boolean; tag?: string }) {
   return (
@@ -22,7 +14,7 @@ export function BrandLogo({ dark = false, tag = "Agentic ATS" }: { dark?: boolea
         </svg>
       </div>
       <div>
-        <div className="wm">DataAlchemists <span className="sky">ATS</span></div>
+        <div className="wm">{BRAND_NAME} <span className="sky">{BRAND_SUFFIX}</span></div>
         <div className="tag">{tag}</div>
       </div>
     </div>

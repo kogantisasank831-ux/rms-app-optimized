@@ -1,6 +1,6 @@
-# DATA MODEL — TCG Digital RMS
+# DATA MODEL — Recruitment Hub
 
-PostgreSQL, team schema `schema_07` (shared DB `hack_db_02`). Extension-free (T-001): UUID PKs via
+PostgreSQL, app schema `schema_07` (env `PG_SCHEMA`). Extension-free: UUID PKs via
 built-in `gen_random_uuid()`; case-insensitive email via `UNIQUE INDEX ON (lower(email))` (no CITEXT).
 All enums are native PG ENUM types. History/audit tables are append-only. Full DDL: `../RMS_LLD.md` §3.2.
 
@@ -83,7 +83,7 @@ interview_panelists, interview_skill_ratings). Controlled denormalization:
 `applications.ai_screen_*` (read-hot agent output; source of truth in `ai_agent_runs`) and
 `candidates.cv_text` (extraction cache). History tables never receive UPDATE/DELETE.
 
-## Object storage (MinIO, single bucket `bucket-07` — ADR-003)
+## Object storage (MinIO, single bucket, env `MINIO_BUCKET` — ADR-003)
 - `cvs/{yyyy}/{mm}/{candidate_id}_{name}` — candidate CVs (private)
 - `offers/{yyyy}/{offer_code}.{pdf|html}` — generated offer letters
 - `templates/offer_template_v1.html` — fixed offer template (INV-10)

@@ -1,10 +1,10 @@
-# FEATURE LIST — TCG Digital RMS (Team T-07)
+# FEATURE LIST — Recruitment Hub
 
 End-to-end, AI-powered recruitment system. Every listed endpoint is implemented and wired
 (no dummy controls). Base path `/api/v1`; all responses use the envelope
 `{success, data, meta?}` / `{success:false, error:{code,message,details}}`.
 
-Legend — Live: ✅ verified against provided PG/MinIO/Claude · ⏳ offline-verified, live run pending.
+Legend — Live: ✅ verified against live PG/MinIO/Claude · ⏳ offline-verified, live run pending.
 
 ## 1. Auth & Identity (T-103)
 | Feature | Endpoint | Roles | Notes |

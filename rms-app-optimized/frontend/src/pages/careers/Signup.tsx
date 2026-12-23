@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { ApiError } from "../../api/client";
 import { signupCandidate } from "../../api/endpoints/careers";
 import { useAuth } from "../../auth/AuthContext";
+import { PRODUCT_NAME } from "../../brand";
 import { Avatar } from "../../components/Avatar";
 import { CareersBrandPanel, CareersTrustRow, Ic, Icon } from "../../components/brand";
 import { useObjectUrl } from "../../hooks/useObjectUrl";
@@ -106,7 +107,7 @@ export default function Signup() {
             <CareersTrustRow />
           </div>
         </div>
-        <footer className="auth-footer">© 2026 TCG Digital · DataAlchemists ATS</footer>
+        <footer className="auth-footer">© 2026 {PRODUCT_NAME}</footer>
       </div>
     </div>
   );

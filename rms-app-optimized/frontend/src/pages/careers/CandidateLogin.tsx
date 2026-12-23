@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import { PRODUCT_NAME } from "../../brand";
 import { CareersBrandPanel, Ic, Icon } from "../../components/brand";
 
 export default function CandidateLogin() {
@@ -63,7 +64,7 @@ export default function CandidateLogin() {
             <p className="auth-alt" style={{ marginTop: 6 }}><Link to="/careers/roles">← Back to open roles</Link></p>
           </div>
         </div>
-        <footer className="auth-footer">© 2026 TCG Digital · DataAlchemists ATS</footer>
+        <footer className="auth-footer">© 2026 {PRODUCT_NAME}</footer>
       </div>
     </div>
   );

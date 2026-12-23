@@ -1,4 +1,4 @@
-# ARCHITECTURE — TCG Digital RMS (`rms-app`)
+# ARCHITECTURE — Recruitment Hub (`rms-app`)
 
 ```yaml
 document: architecture
@@ -10,8 +10,8 @@ task_order: ../plan.md
 stack_locked:
   frontend: React 19.1.1 + Vite + TypeScript + TanStack Query + axios (nginx-served in Docker)
   backend:  Python 3.11 + FastAPI (async) + SQLAlchemy 2.0 + Alembic + Pydantic v2
-  database: PostgreSQL (centrally provided, SHARED DB hack_db_02; team schema schema_07 — ADR-004)
-  storage:  MinIO (single provided bucket bucket-07; prefixes cvs/ offers/ templates/ — ADR-003)
+  database: PostgreSQL (app schema schema_07, env PG_SCHEMA — ADR-004)
+  storage:  MinIO (single bucket, env MINIO_BUCKET; prefixes cvs/ offers/ templates/ — ADR-003)
   ai:       Anthropic SDK, model "claude-opus-4-8" only
   runtime:  Docker Compose (backend + frontend)
 ```
@@ -64,7 +64,7 @@ flowchart TB
       API[FastAPI app.main:app]
     end
   end
-  subgraph external [Centrally provided]
+  subgraph external [Data and AI services]
     PG[(PostgreSQL)]
     MO[(MinIO)]
     CL[(Claude API)]
@@ -248,14 +248,14 @@ indexes: status/stage/bu/created_by, panelist_user, audit(entity_type,entity_id,
 - **History vs audit**: entity-specific `*_status_history` gives a per-entity timeline; `audit_logs`
   is the global append-only ledger (before/after JSONB). Both written in the same transaction as the
   state change.
-- **Object keys** (MinIO — single provided bucket `bucket-07`, ADR-003): prefixes replace the LLD's
+- **Object keys** (MinIO — single bucket, ADR-003): prefixes replace the LLD's
   three buckets — `cvs/{yyyy}/{mm}/{candidate_id}_{name}`, `offers/{yyyy}/{offer_code}.pdf`,
   `templates/offer_template_v1.html`. Bucket name comes from env (`MINIO_BUCKET`); backend must NOT
-  attempt bucket creation (no permission on shared MinIO) — only key-prefix ensure.
-- **Schema scoping** (shared PG `hack_db_02`, ADR-004 — **confirmed by T-001**): all tables/enums
+  attempt bucket creation — only key-prefix ensure.
+- **Schema scoping** (ADR-004): all tables/enums
   live in `schema_07` (from env `PG_SCHEMA`); engine sets `search_path`. Verified on **PG 16.14**:
-  `gen_random_uuid()` is built-in (no pgcrypto), `team_07` has DDL rights in `schema_07`, but
-  **`CREATE EXTENSION` is denied** — so the migration is **extension-free** and email/name columns
+  `gen_random_uuid()` is built-in (no pgcrypto), and the app does not
+  assume `CREATE EXTENSION` rights — so the migration is **extension-free** and email/name columns
   use `VARCHAR + UNIQUE INDEX ON (lower(col))` instead of CITEXT.
 
 ---
@@ -297,7 +297,7 @@ pipeline: kanban board grouped by app_stage; HoldBanner with resume on held item
 agents: AgentResultCard renders agent output + "run / re-run" button; never a dead control
 files: CV & offer-letter viewing strictly via presigned URLs from GET /files/presign
 rbac: routes + controls hidden by JWT role, but server is the real gate (RBAC matrix LLD §7.1)
-no_dummy_controls: if a control renders, it calls a real endpoint (hackathon acceptance rule)
+no_dummy_controls: if a control renders, it calls a real endpoint
 lists: every list uses the paginated DataTable (INV-11)
 ```
 
@@ -333,7 +333,6 @@ services:
     depends_on: [backend]
 profiles:
   local-infra: postgres:16 + minio (fallback only; switch via env, not code)
-mcube: integration deferred (design-for-future only); documented for the mCube plan Q&A (plan.md §5)
 ```
 
 ---
@@ -348,9 +347,9 @@ mcube: integration deferred (design-for-future only); documented for the mCube p
 | ADR-000 | 2026-07-09 | Adopt LLD §3.2 DDL verbatim as the single Alembic migration; no schema drift without a new ADR. | Accepted |
 | ADR-001 | 2026-07-09 | Frontend in **TypeScript** (matches LLD `.ts/.tsx` layout + CLAUDE.md §8 preference). | Accepted |
 | ADR-002 | 2026-07-09 | Transitions implemented as a **single data-driven guard table**, not per-endpoint conditionals. | Accepted |
-| ADR-003 | 2026-07-09 | Hackathon provides ONE MinIO bucket (`bucket-07`), not three. LLD §8 buckets become **key prefixes** (`cvs/`, `offers/`, `templates/`) inside `MINIO_BUCKET` from env. No bucket creation by backend. | Accepted |
-| ADR-004 | 2026-07-09 | Shared PG DB `hack_db_02` with team schema `schema_07` (env `PG_SCHEMA`, engine `search_path`). **T-001 confirmed on PG 16.14:** `CREATE EXTENSION` is denied → migration is extension-free; use built-in `gen_random_uuid()` (no pgcrypto) and `VARCHAR + UNIQUE INDEX ON lower(col)` in place of CITEXT. | Accepted (verified) |
-| ADR-005 | 2026-07-09 | Submission repo MUST be named `submission` under GitLab subgroup `hackathon/team-07`; **only `main` branch is evaluated** and must pass the organizer verification script; repo archived at deadline. VPN (FortiClient) required for GitLab/PG/MinIO. | Accepted |
+| ADR-003 | 2026-07-09 | Use ONE MinIO bucket, not three. LLD §8 buckets become **key prefixes** (`cvs/`, `offers/`, `templates/`) inside `MINIO_BUCKET` from env. No bucket creation by backend. | Accepted |
+| ADR-004 | 2026-07-09 | Dedicated PG schema `schema_07` (env `PG_SCHEMA`, engine `search_path`). **On PG 16.14:** do not assume `CREATE EXTENSION` rights → migration is extension-free; use built-in `gen_random_uuid()` (no pgcrypto) and `VARCHAR + UNIQUE INDEX ON lower(col)` in place of CITEXT. | Accepted (verified) |
+| ADR-005 | 2026-07-09 | Retired (repository process rule that no longer applies). | Withdrawn |
 | ADR-006 | 2026-07-09 | **T-107 live finding:** `claude-opus-4-8` **rejects the `temperature` parameter** (HTTP 400 "temperature is deprecated for this model"), contradicting LLD §6.1. The `call_claude_json` wrapper keeps `temperature` in its signature for interface stability but does NOT send it. All agents (T-203/206/302/304/305) must rely on the wrapper and never pass temperature to the API directly. Determinism now comes from strict prompts + JSON-only + schema validation, not a temperature knob. | Accepted (verified) |
 
 ---

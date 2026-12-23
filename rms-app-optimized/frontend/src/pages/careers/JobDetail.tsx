@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { getJob } from "../../api/endpoints/careers";
 import { useAuth } from "../../auth/AuthContext";
+import { PRODUCT_NAME } from "../../brand";
 import { BrandLogo, Ic, Icon } from "../../components/brand";
 import { InlineLoader } from "../../components/InlineLoader";
 import { jobCategory, readJobCache, writeJobCache } from "./jobCache";
@@ -149,7 +150,7 @@ export default function JobDetail() {
       <footer className="cp-foot">
         <div className="in">
           <BrandLogo tag="Careers" />
-          <span>© 2026 TCG Digital · DataAlchemists ATS</span>
+          <span>© 2026 {PRODUCT_NAME}</span>
         </div>
       </footer>
     </div>

@@ -12,6 +12,7 @@ from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, TransitionError, ValidationError
 from app.models.offer import Offer
 from app.models.user import User
@@ -159,7 +160,7 @@ async def generate_letter(db: AsyncSession, user: User, offer_id: uuid.UUID) -> 
     app = await application_repo.get_by_id(db, offer.application_id)
     default_name = app.candidate.full_name if app and app.candidate else "Candidate"
     candidate_name = offer.candidate_name or default_name
-    # Salutation uses the first name (e.g. "Dear Deepankar,").
+    # Salutation uses the first name (e.g. "Dear Priya,").
     first_name = candidate_name.split()[0] if candidate_name else candidate_name
 
     template_html = (await storage_service.get_object(_TEMPLATE_KEY)).decode("utf-8")
@@ -175,6 +176,12 @@ async def generate_letter(db: AsyncSession, user: User, offer_id: uuid.UUID) -> 
         "valid_until": _long_date(offer.valid_until) if offer.valid_until else "N/A",
         "hr_name": user.full_name,
         "issue_date": _long_date(datetime.datetime.now(datetime.timezone.utc).date()),
+        # Hiring company details, set per deployment (see COMPANY_* / OFFER_SIGNATORY_* in config).
+        "company_name": settings.COMPANY_NAME,
+        "company_address": settings.COMPANY_ADDRESS,
+        "company_contact": settings.COMPANY_CONTACT,
+        "signatory_name": settings.OFFER_SIGNATORY_NAME,
+        "signatory_title": settings.OFFER_SIGNATORY_TITLE,
     }
     data, content_type, ext = render_offer_letter(template_html, variables)
     year = offer.created_at.year if offer.created_at else datetime.datetime.now(datetime.timezone.utc).year
