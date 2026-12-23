@@ -78,6 +78,6 @@ async def run(
         entity_type="INTERVIEW",
         entity_id=str(interview_id),
         schema_model=InterviewQuestionsOutput,
-        max_tokens=2000,
+        max_tokens=4000,
         triggered_by=triggered_by,
     )

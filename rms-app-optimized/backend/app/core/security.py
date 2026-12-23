@@ -4,14 +4,19 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
+from fastapi.concurrency import run_in_threadpool
 from jose import ExpiredSignatureError, JWTError, jwt
 
 from app.core.config import settings
-from app.core.errors import AuthError
+from app.core.errors import AuthError, ValidationError
 
 _ROUNDS = 12
 _ALGO = "HS256"
 _LEEWAY_SECONDS = 60  # clock-skew tolerance
+_BCRYPT_MAX_BYTES = 72  # bcrypt rejects anything longer
+
+# Checked when the email is unknown, so response time does not reveal which emails have accounts.
+_UNUSED_HASH = "$2b$12$MCFlCL8Z/oWYnN787mx9kOxtIiXBnJSOb04SZ11w4g5e5MJtJf7h2"
 
 
 def get_password_hash(password: str) -> str:
@@ -23,6 +28,24 @@ def verify_password(password: str, password_hash: str) -> bool:
         return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
     except ValueError:
         return False
+
+
+async def hash_password(password: str) -> str:
+    """bcrypt takes ~0.2s of CPU; keep it off the event loop so other requests are not stalled."""
+    return await run_in_threadpool(get_password_hash, password)
+
+
+async def check_password(password: str, password_hash: str | None) -> bool:
+    """Off-loop verify. `password_hash=None` (unknown user) costs the same and returns False."""
+    matches = await run_in_threadpool(verify_password, password, password_hash or _UNUSED_HASH)
+    return matches and password_hash is not None
+
+
+def validate_new_password(password: str, *, min_length: int = 8) -> None:
+    if len(password) < min_length:
+        raise ValidationError(f"Password must be at least {min_length} characters", code="RMS-E-4001")
+    if len(password.encode("utf-8")) > _BCRYPT_MAX_BYTES:
+        raise ValidationError(f"Password must be at most {_BCRYPT_MAX_BYTES} bytes", code="RMS-E-4001")
 
 
 def create_access_token(subject: str, role: str) -> tuple[str, int]:

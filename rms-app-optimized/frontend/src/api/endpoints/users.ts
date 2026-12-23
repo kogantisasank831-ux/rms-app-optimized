@@ -22,8 +22,14 @@ export async function listRoles(): Promise<RoleOption[]> {
 
 export async function createUser(payload: {
   full_name: string; email: string; role: string; designation?: string | null; password?: string | null;
-}): Promise<DirectoryUser> {
-  const r = await api.post<Envelope<DirectoryUser>>("/users", payload);
+}): Promise<DirectoryUser & { temporary_password?: string | null }> {
+  const r = await api.post<Envelope<DirectoryUser & { temporary_password?: string | null }>>("/users", payload);
+  return r.data.data;
+}
+
+/** ADMIN: replace a user's password with a random one. It is returned once and never shown again. */
+export async function resetUserPassword(userId: string): Promise<{ temporary_password: string }> {
+  const r = await api.post<Envelope<{ temporary_password: string }>>(`/users/${userId}/reset-password`);
   return r.data.data;
 }
 

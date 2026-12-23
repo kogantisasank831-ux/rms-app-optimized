@@ -23,6 +23,7 @@ services:
     volumes:
       - minio_data:/data
     ports:
+      - "9000:9000"  # browsers open CVs, photos and offer letters from here
       - "9001:9001"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
@@ -56,10 +57,17 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-rmsminio}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-rms-minio-local-password}
       MINIO_SECURE: "false"
+      # Address of MinIO as seen from the user's browser; signed file links point here.
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
+      MINIO_PUBLIC_SECURE: ${MINIO_PUBLIC_SECURE:-false}
       MINIO_BUCKET: ${MINIO_BUCKET:-rms}
       JWT_SECRET: ${JWT_SECRET:-replace-this-before-production}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       APP_ENV: ${APP_ENV:-dev}
+      LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-10}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       COMPANY_NAME: ${COMPANY_NAME:-Your Company Name}
       COMPANY_ADDRESS: ${COMPANY_ADDRESS:-}

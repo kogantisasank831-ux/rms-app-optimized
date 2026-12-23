@@ -6,11 +6,13 @@ import uuid
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.session import lock_sequence
 from app.models.rrf import RRF
 
 
 async def next_rrf_code(db: AsyncSession, year: int) -> str:
-    """Next sequential code for the year: RRF-<year>-0001. (Demo-grade; low concurrency.)"""
+    """Next sequential code for the year: RRF-<year>-0001."""
+    await lock_sequence(db, "rrf_code")
     row = await db.execute(
         text(
             "SELECT COALESCE(MAX(CAST(split_part(rrf_code, '-', 3) AS int)), 0) "
@@ -25,6 +27,7 @@ async def next_rrf_code(db: AsyncSession, year: int) -> str:
 async def next_job_code(db: AsyncSession, year: int) -> str:
     """Next sequential PUBLIC job id for the year: JOB-<year>-0001. Shown on the careers portal
     (the internal rrf_code is never exposed publicly)."""
+    await lock_sequence(db, "job_code")
     row = await db.execute(
         text(
             "SELECT COALESCE(MAX(CAST(split_part(job_code, '-', 3) AS int)), 0) "
@@ -40,6 +43,11 @@ async def get_by_id(db: AsyncSession, rrf_id: uuid.UUID) -> RRF | None:
     return (
         await db.execute(select(RRF).where(RRF.rrf_id == rrf_id))
     ).unique().scalar_one_or_none()
+
+
+async def lock_by_id(db: AsyncSession, rrf_id: uuid.UUID) -> None:
+    """Row lock until commit: serialises status changes and the filled-positions counter."""
+    await db.execute(select(RRF.rrf_id).where(RRF.rrf_id == rrf_id).with_for_update(of=RRF))
 
 
 async def bu_ids_for_head(db: AsyncSession, user_id: uuid.UUID) -> list[int]:
@@ -69,6 +77,6 @@ async def list_scoped(
 
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
     rows = (
-        await db.execute(stmt.order_by(RRF.created_at.desc()).limit(limit).offset(offset))
+        await db.execute(stmt.order_by(RRF.created_at.desc(), RRF.rrf_id).limit(limit).offset(offset))
     ).unique().scalars().all()
     return list(rows), total

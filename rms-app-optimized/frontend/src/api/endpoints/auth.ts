@@ -31,3 +31,7 @@ export async function fetchMe(): Promise<AuthUser> {
   const resp = await api.get<Envelope<AuthUser>>("/auth/me");
   return resp.data.data;
 }
+
+export async function changePassword(current_password: string, new_password: string): Promise<void> {
+  await api.post("/auth/change-password", { current_password, new_password });
+}

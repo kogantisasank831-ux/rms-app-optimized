@@ -12,7 +12,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, validate_new_password
 from app.db.session import SessionLocal, engine
 
 # (role_code, role_name)
@@ -73,9 +73,20 @@ async def _seed_roles(session) -> None:
         )
 
 
-async def _seed_users(session) -> None:
-    pw_hash = get_password_hash(DEMO_PASSWORD)
-    for email, name, role_code, desig in DEMO_USERS:
+def _accounts() -> tuple[list[tuple[str, str, str, str]], str]:
+    """(users, password). The demo password is public, so demo accounts exist only in dev/test;
+    anywhere else the seed creates one administrator from ADMIN_EMAIL / ADMIN_PASSWORD."""
+    if settings.is_local:
+        return DEMO_USERS, DEMO_PASSWORD
+    if not settings.ADMIN_EMAIL or not settings.ADMIN_PASSWORD:
+        raise SystemExit("Set ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator.")
+    validate_new_password(settings.ADMIN_PASSWORD)
+    return [(settings.ADMIN_EMAIL.strip(), "Administrator", "ADMIN", "Administrator")], settings.ADMIN_PASSWORD
+
+
+async def _seed_users(session, users, password: str) -> None:
+    pw_hash = get_password_hash(password)
+    for email, name, role_code, desig in users:
         # CAST :email to varchar in both spots — asyncpg cannot deduce one type for a param
         # reused as a column value and inside lower() (text).
         await session.execute(
@@ -89,8 +100,8 @@ async def _seed_users(session) -> None:
         )
 
 
-async def _seed_business_unit(session) -> None:
-    bu_name, head_email = BUSINESS_UNIT
+async def _seed_business_unit(session, head_email: str) -> None:
+    bu_name = BUSINESS_UNIT[0]
     await session.execute(
         text(
             "INSERT INTO business_units (bu_name, bu_head_user_id) "
@@ -185,15 +196,19 @@ def _upload_offer_template() -> None:
 
 async def main() -> None:
     print(f"Seeding schema '{settings.PG_SCHEMA}' ...")
+    users, password = _accounts()
     async with SessionLocal() as session:
         await _seed_roles(session)
-        await _seed_users(session)
-        await _seed_business_unit(session)
+        await _seed_users(session, users, password)
+        await _seed_business_unit(session, BUSINESS_UNIT[1] if settings.is_local else users[0][0])
         await _seed_skills(session)
         await session.commit()
     _upload_offer_template()
     await engine.dispose()
 
+    if not settings.is_local:
+        print(f"\nSeed complete. Administrator: {users[0][0]}")
+        return
     print("\nSeed complete. Demo credentials (password is identical for all):")
     print(f"  password: {DEMO_PASSWORD}")
     for email, name, role_code, _ in DEMO_USERS:

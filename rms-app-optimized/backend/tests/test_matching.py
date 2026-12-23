@@ -13,6 +13,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -53,7 +54,7 @@ async def _approved_rrf(c, hm, bu, sid) -> str:
         "position_title": "AWS Java Solace Dev", "positions_count": 3,
         "assignment_location": "Offshore (India)", "justification": "match tests",
         "project_name": "Smart Load", "project_type": "T_AND_M",
-        "needed_by_date": "2026-10-01", "min_experience_years": 4, "bu_id": BU_ID,
+        "needed_by_date": day(90), "min_experience_years": 4, "bu_id": BU_ID,
         "skills": [{"skill_id": sid, "req_type": "ESSENTIAL", "priority": 5}],
     })).json()["data"]["rrf_id"]
     await c.post(f"/api/v1/rrfs/{rid}/transition", headers=_h(hm), json={"action": "SUBMIT", "comment": "go"})

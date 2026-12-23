@@ -1,7 +1,7 @@
 """Shared Claude wrapper (LLD 6.1).
 
 call_claude_json(): single entry point every agent uses.
-  * model=claude-opus-4-8, temperature 0.2, 60s timeout, 2 retries (1s/3s backoff)
+  * settings.CLAUDE_MODEL, no `temperature` (the model rejects it, ADR-006), 60s timeout, 2 retries (1s/3s backoff)
   * strips ```json fences, json.loads, one JSON-repair pass on failure
   * optional Pydantic validation (mismatch -> DEGRADED)
   * ALWAYS logs an ai_agent_runs row (INV-12), in its OWN session so the log is durable
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 import uuid
 from typing import Any
@@ -23,6 +24,7 @@ from app.core.errors import AgentFailure
 from app.db.session import SessionLocal
 
 _JSON_ONLY = "Respond with a single valid JSON object only. No prose, no markdown."
+_log = logging.getLogger("rms.agents")
 _BACKOFF = (1, 3)  # seconds before retry 1 and 2
 _MAX_ATTEMPTS = 3  # initial + 2 retries
 
@@ -68,20 +70,43 @@ async def call_claude_json(
     entity_id: str,
     schema_model: type | None = None,
     max_tokens: int = 2000,
-    temperature: float = 0.2,
     triggered_by: uuid.UUID | None = None,
 ) -> dict:
     import anthropic
 
+    if not settings.ANTHROPIC_API_KEY:
+        raise AgentFailure("AI features are off: ANTHROPIC_API_KEY is not set", code="RMS-E-5021")
+
     client = anthropic.AsyncAnthropic(
         api_key=settings.ANTHROPIC_API_KEY,
         timeout=float(settings.AGENT_TIMEOUT_S),
+        max_retries=0,  # the loop below retries; the SDK's own retries would multiply it to 9 calls
     )
-    full_system = system.rstrip() + "\n\n" + _JSON_ONLY
+    try:
+        return await _run_attempts(
+            client, agent_name=agent_name, system=system, user=user, entity_type=entity_type,
+            entity_id=entity_id, schema_model=schema_model, max_tokens=max_tokens,
+            triggered_by=triggered_by,
+        )
+    finally:
+        await client.close()  # otherwise every call leaks an HTTP connection pool
 
-    # NOTE: claude-opus-4-8 deprecates `temperature` (400 if sent). The param is kept in the
-    # signature for interface stability but is intentionally NOT passed to the API. (ADR-006)
-    _ = temperature
+
+async def _run_attempts(
+    client: Any,
+    *,
+    agent_name: str,
+    system: str,
+    user: str,
+    entity_type: str,
+    entity_id: str,
+    schema_model: type | None,
+    max_tokens: int,
+    triggered_by: uuid.UUID | None,
+) -> dict:
+    import anthropic
+
+    full_system = system.rstrip() + "\n\n" + _JSON_ONLY
 
     # only transient failures are worth retrying; 4xx (e.g. BadRequest) fail fast
     retryable = (
@@ -169,5 +194,6 @@ async def call_claude_json(
         out=None, pt=prompt_tokens, ct=completion_tokens, lat=latency_ms,
         st="FAILURE", err=last_error, tb=str(triggered_by) if triggered_by else None,
     )
-    raise AgentFailure(f"Agent {agent_name} failed after {_MAX_ATTEMPTS} attempts: {last_error}",
-                       code="RMS-E-5021")
+    # The provider's own error text stays in the server log and in ai_agent_runs.
+    _log.warning("agent %s failed: %s", agent_name, last_error)
+    raise AgentFailure("The AI service could not complete this request. Please try again.", code="RMS-E-5021")

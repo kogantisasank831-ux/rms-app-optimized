@@ -22,7 +22,7 @@ export interface JobDetail extends Job {
 export interface PortalOffer {
   offer_id: string; offer_code: string; status: string; designation: string;
   ctc_annual: string; work_location: string; joining_date: string | null;
-  valid_until: string | null; letter_url: string | null;
+  valid_until: string | null; expired: boolean; letter_url: string | null;
 }
 export interface PortalInterview {
   interview_id: string; round: string; mode: string;

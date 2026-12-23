@@ -9,7 +9,8 @@ from __future__ import annotations
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.schema import CreateSchema
 
 from app.core.config import settings
 from app.db.base import Base  # noqa: F401  (metadata registry for future autogenerate)
@@ -50,6 +51,11 @@ def run_migrations_online() -> None:
         future=True,
         connect_args={"options": f"-c search_path={SCHEMA},public"},
     )
+    # A new database (such as a first `docker compose up`) has no schema yet. Checking first means
+    # a shared database where the schema already exists needs no CREATE permission.
+    with engine.begin() as connection:
+        if not inspect(connection).has_schema(SCHEMA):
+            connection.execute(CreateSchema(SCHEMA))
     with engine.connect() as connection:
         context.configure(
             connection=connection,

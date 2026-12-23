@@ -42,6 +42,6 @@ async def run(
         entity_type="RRF",
         entity_id=str(rrf_id),
         schema_model=CandidateMatchingOutput,
-        max_tokens=1800,
+        max_tokens=4000,
         triggered_by=triggered_by,
     )

@@ -34,7 +34,7 @@ async def record(
             "eid": entity_id,
             "act": action,
             "pb": str(performed_by) if performed_by else None,
-            "bs": json.dumps(before_state) if before_state is not None else None,
-            "as": json.dumps(after_state) if after_state is not None else None,
+            "bs": json.dumps(before_state, default=str) if before_state is not None else None,
+            "as": json.dumps(after_state, default=str) if after_state is not None else None,
         },
     )

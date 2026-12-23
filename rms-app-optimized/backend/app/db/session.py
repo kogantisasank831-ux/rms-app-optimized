@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -29,6 +30,14 @@ else:
 engine = create_async_engine(settings.DATABASE_URL, **_engine_kwargs)
 
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+
+async def lock_sequence(db: AsyncSession, name: str) -> None:
+    """Hold a named lock until this transaction ends, so two requests that both compute
+    "highest number so far + 1" take turns instead of producing the same code."""
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"{settings.PG_SCHEMA}:{name}"}
+    )
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

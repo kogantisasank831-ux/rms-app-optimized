@@ -25,7 +25,7 @@ from app.models.application import Application
 from app.models.candidate import Candidate
 from app.models.rrf import RRF
 from app.models.user import User
-from app.repositories import application_repo, user_repo
+from app.repositories import application_repo, rrf_repo, user_repo
 from app.services import audit_service, notification_service
 from app.utils import pagination
 
@@ -312,14 +312,16 @@ async def screen_application_bg(application_id: uuid.UUID, user_id: uuid.UUID) -
 
 # --------------------------------------------------------------------------- read
 async def list_applications(
-    db: AsyncSession, user: User, *, rrf_id: str | None, stage: str | None,
+    db: AsyncSession, user: User, *, rrf_id: uuid.UUID | None, stage: str | None,
     status: str | None, page: int, limit: int, q: str | None = None, sort: str = "recent",
 ) -> tuple[list[dict], dict]:
     p = pagination.resolve(page, limit)
-    rid = uuid.UUID(rrf_id) if rrf_id else None
+    stages = [s.strip().upper() for s in (stage or "").split(",") if s.strip()]
+    if unknown := [s for s in stages if s not in STAGE_ORDER]:
+        raise ValidationError(f"Unknown stage: {', '.join(unknown)}", code="RMS-E-4001")
     hm_id = user.user_id if user.role_code == "HIRING_MANAGER" else None
     rows, total = await application_repo.list_scoped(
-        db, rrf_id=rid, stage=stage, status=status, hm_user_id=hm_id,
+        db, rrf_id=rrf_id, stages=stages, status=status, hm_user_id=hm_id,
         q=q, sort=sort, limit=p.limit, offset=p.offset,
     )
     items = [serialize(a) for a in rows]
@@ -348,11 +350,10 @@ async def _current_round_feedback_ids(db: AsyncSession, rows: list[Application])
     return {str(aid) for aid, rnd in pairs if targets.get(str(aid)) == rnd}
 
 
-async def pipeline_stats(db: AsyncSession, user: User, rrf_id: str) -> dict:
+async def pipeline_stats(db: AsyncSession, user: User, rrf_id: uuid.UUID) -> dict:
     """Per-requisition headline stats for the pipeline board KPI row."""
-    rid = uuid.UUID(rrf_id)
     hm = "AND a.rrf_id IN (SELECT rrf_id FROM rrf WHERE created_by = :uid)" if user.role_code == "HIRING_MANAGER" else ""
-    p: dict = {"rid": str(rid)}
+    p: dict = {"rid": str(rrf_id)}
     if hm:
         p["uid"] = str(user.user_id)
     row = (await db.execute(text(f"""
@@ -421,6 +422,7 @@ async def screen_application(db: AsyncSession, user: User, application_id: uuid.
     desired = [s.skill.skill_name for s in rrf.skills if s.req_type == "DESIRED"]
     jd = await _latest_jd_markdown(db, rrf.rrf_id) or _fallback_jd(rrf)
 
+    await db.commit()  # give the connection back to the pool during the slow AI call
     result = await resume_screening.run(
         application_id=application_id,
         position_title=rrf.position_title,
@@ -486,7 +488,7 @@ async def transition(
     # read the same stage, pass the guards, and write conflicting history/stage changes.
     if not await application_repo.lock_by_id(db, application_id):
         raise NotFoundError("Application not found", code="RMS-E-4041")
-    app = await application_repo.get_by_id(db, application_id)
+    app = await application_repo.get_by_id(db, application_id, refresh=True)
     if app is None:  # defensive: the row is locked, so this should only happen on DB failure
         raise NotFoundError("Application not found", code="RMS-E-4041")
     _assert_hm_owns(user, app)
@@ -620,6 +622,9 @@ async def system_offer_declined(db: AsyncSession, actor: User, application_id: u
 async def _close_rrf_if_full(db: AsyncSession, app: Application, user: User) -> None:
     """G12 side effect: bump positions_filled; auto-CLOSE the RRF when fully staffed."""
     rrf = app.rrf
+    # Lock and re-read: two candidates marked joined at the same moment must both be counted.
+    await rrf_repo.lock_by_id(db, rrf.rrf_id)
+    await db.refresh(rrf, attribute_names=["positions_filled", "status"])
     rrf.positions_filled = (rrf.positions_filled or 0) + 1
     if rrf.positions_filled >= rrf.positions_count and rrf.status == "APPROVED":
         prev = rrf.status

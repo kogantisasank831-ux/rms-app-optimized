@@ -18,3 +18,14 @@ os.environ.setdefault("APP_ENV", "test")
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+# Several modules call the API while pytest is still collecting them, so this cannot be a fixture.
+from app.core.config import settings  # noqa: E402
+
+if not settings.ANTHROPIC_API_KEY:
+    import anthropic
+
+    from tests.fake_claude import FakeAsyncAnthropic
+
+    settings.ANTHROPIC_API_KEY = "offline-tests"
+    anthropic.AsyncAnthropic = FakeAsyncAnthropic

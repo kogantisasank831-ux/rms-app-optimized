@@ -139,6 +139,17 @@ async def set_user_photo(
     return {"success": True, "data": row}
 
 
+@router.post("/{user_id}/reset-password")
+async def reset_user_password(
+    user_id: uuid.UUID = Path(...),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(*_ADMIN_ONLY)),
+) -> dict:
+    """ADMIN: replace a user's password with a random temporary one, returned once."""
+    data = await user_service.reset_password(db, user_id=user_id, actor_id=user.user_id)
+    return {"success": True, "data": data}
+
+
 @router.patch("/{user_id}")
 async def update_user(
     body: UpdateUserPayload,

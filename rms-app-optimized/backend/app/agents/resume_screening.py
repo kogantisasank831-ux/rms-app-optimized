@@ -62,6 +62,6 @@ async def run(
         entity_type="APPLICATION",
         entity_id=str(application_id),
         schema_model=ResumeScreeningResult,
-        max_tokens=1500,
+        max_tokens=4000,
         triggered_by=triggered_by,
     )

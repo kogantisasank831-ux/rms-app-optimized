@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { type Application, listApplications } from "../../api/endpoints/applications";
+import { type Application, offerEligibleQuery } from "../../api/endpoints/applications";
 import {
   createOffer, generateLetter, getOffer, listOffers, type Offer,
   type OfferSummary, transitionOffer, updateOffer,
@@ -22,18 +22,17 @@ function OfferStatus({ status }: { status?: string }) {
   return <span className={`tag ${s.cls}`}>{s.label}</span>;
 }
 
-// Candidates who can receive an offer: shortlisted, in any interview round, or already at offer.
+// Stages listed here: see OFFER_STAGES in the applications API module.
 // Creating an offer auto-advances the candidate to OFFER (see backend system_move_to_offer).
-const ELIGIBLE_STAGES = ["SHORTLISTED", "INTERVIEW_R1", "INTERVIEW_R2", "INTERVIEW_MGMT", "OFFER", "OFFER_ACCEPTED"];
 const STAGE_LABEL: Record<string, string> = {
   SHORTLISTED: "Shortlisted", INTERVIEW_R1: "Interview R1", INTERVIEW_R2: "Interview R2",
   INTERVIEW_MGMT: "Management", OFFER: "Offer", OFFER_ACCEPTED: "Offer accepted",
 };
 
 export default function OffersPage() {
-  const appsQ = useQuery({ queryKey: ["apps", "offer-eligible"], queryFn: () => listApplications({ limit: 100 }) });
+  const appsQ = useQuery(offerEligibleQuery);
   const offersQ = useQuery({ queryKey: ["offers"], queryFn: listOffers });
-  const rows = (appsQ.data?.items ?? []).filter((a) => ELIGIBLE_STAGES.includes(a.current_stage));
+  const rows = appsQ.data?.items ?? [];
   const offerByApp = new Map((offersQ.data ?? []).map((o) => [o.application_id, o]));
   const [active, setActive] = useState<{ app: Application; summary?: OfferSummary } | null>(null);
 
@@ -137,11 +136,11 @@ function OfferWorkspace({ app, existingId, onClose }: { app: Application; existi
   const payload = () => ({
     candidate_name: f.candidate_name.trim() || undefined,
     designation: f.designation.trim(),
-    monthly_gross: f.monthly_gross.trim() || undefined,
+    monthly_gross: f.monthly_gross.trim() || null,
     ctc_annual: f.ctc_annual.trim(),
     joining_date: f.joining_date,
     work_location: f.work_location.trim(),
-    valid_until: f.valid_until || undefined,
+    valid_until: f.valid_until || null,
   });
 
   const createM = useMutation({
@@ -169,6 +168,8 @@ function OfferWorkspace({ app, existingId, onClose }: { app: Application; existi
   const canSubmit = f.designation.trim() && f.ctc_annual.trim() && f.joining_date && f.work_location.trim();
   const isDraft = !offer || offer.status === "DRAFT";
   const letterReady = !!offer?.letter_object_key;
+  // The letter link comes from the just-generated file, or from the offer when it was opened later.
+  const letterLink = letterUrl ?? (letterReady ? offerQ.data?.letter_url : null);
 
   return (
     <div className="modal-overlay" onMouseDown={onClose}>
@@ -213,8 +214,8 @@ function OfferWorkspace({ app, existingId, onClose }: { app: Application; existi
             <div className="stack" style={{ gap: 12, marginTop: 14 }}>
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 {isDraft && <button className="btn-sm btn-ghost" onClick={() => setEditing(true)}>Edit terms</button>}
-                <button className="btn-sm btn-ghost" disabled={letterM.isPending} onClick={() => letterM.mutate()}>{letterM.isPending ? "Generating…" : letterReady ? "Regenerate letter" : "Generate letter"}</button>
-                {(letterUrl || letterReady) && letterUrl && <a href={letterUrl} target="_blank" rel="noreferrer" className="chip">Open letter ↗</a>}
+                {isDraft && <button className="btn-sm btn-ghost" disabled={letterM.isPending} onClick={() => letterM.mutate()}>{letterM.isPending ? "Generating…" : letterReady ? "Regenerate letter" : "Generate letter"}</button>}
+                {letterLink && <a href={letterLink} target="_blank" rel="noreferrer" className="chip">Open letter ↗</a>}
               </div>
               {!letterReady && <p className="muted" style={{ fontSize: ".8rem", margin: 0 }}>Generate the letter before sharing the offer (INV-10).</p>}
               {offer.status === "RELEASED" && <p className="muted" style={{ fontSize: ".8rem", margin: 0, color: "var(--pos)" }}>Shared — the candidate can now see this offer and letter on their portal.</p>}

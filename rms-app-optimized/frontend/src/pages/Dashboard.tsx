@@ -72,8 +72,8 @@ function CommandCenterLoader({ ready, onDismiss }: { ready: boolean; onDismiss: 
   useEffect(() => {
     if (!ready) return;
     setDone(true);
-    const a = setTimeout(() => setLeaving(true), 700);   // hold "Done!" briefly
-    const b = setTimeout(onDismiss, 1120);               // then reveal the dashboard
+    const a = setTimeout(() => setLeaving(true), 200);   // hold "Done!" briefly
+    const b = setTimeout(onDismiss, 620);                // then reveal the dashboard
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [ready, onDismiss]);
 

@@ -11,6 +11,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -57,7 +58,7 @@ async def _create_rrf(c: httpx.AsyncClient, token: str) -> str:
         "justification": "SmartLoad TIBCO migration - billable",
         "project_name": "Smart Load",
         "project_type": "T_AND_M",
-        "needed_by_date": "2026-08-01",
+        "needed_by_date": day(60),
         "min_experience_years": 4,
         "wfh_allowed": True,
         "bu_id": BU_ID,

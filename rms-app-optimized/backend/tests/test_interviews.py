@@ -16,6 +16,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import at, day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -24,8 +25,8 @@ HR = {"email": "hr@rms.local", "password": "Passw0rd!23"}
 HM = {"email": "hm@rms.local", "password": "Passw0rd!23"}
 BUHEAD = {"email": "buhead@rms.local", "password": "Passw0rd!23"}
 INTERVIEWER = {"email": "interviewer@rms.local", "password": "Passw0rd!23"}
-FUTURE_START = "2026-08-01T09:30:00Z"
-FUTURE_END = "2026-08-01T10:30:00Z"
+FUTURE_START = at(30, "09:30")
+FUTURE_END = at(30, "10:30")
 
 
 def _client() -> httpx.AsyncClient:
@@ -76,7 +77,7 @@ async def _setup() -> dict:
             "position_title": "Interview Test Role", "positions_count": 3,
             "assignment_location": "Offshore (India)", "justification": "iv tests",
             "project_name": "Smart Load", "project_type": "T_AND_M",
-            "needed_by_date": "2026-10-01", "min_experience_years": 3, "bu_id": BU_ID,
+            "needed_by_date": day(90), "min_experience_years": 3, "bu_id": BU_ID,
             "skills": [{"skill_id": sid, "req_type": "ESSENTIAL", "priority": 5}],
         })).json()["data"]["rrf_id"]
         await c.post(f"/api/v1/rrfs/{rid}/transition", headers=_h(hm), json={"action": "SUBMIT", "comment": "go"})
@@ -196,3 +197,41 @@ async def test_interviewer_cannot_schedule() -> None:
                          json=_schedule_body(aid, [{"user_id": IV_UID, "is_lead": True}]),
                          headers=_h(CTX["iv"]))
         assert r.status_code == 403
+
+
+async def test_same_round_can_be_moved_and_cancelled_repeatedly() -> None:
+    async with _client() as c:
+        aid = await _shortlisted_app(c)
+
+        async def book() -> str:
+            r = await c.post("/api/v1/interviews", headers=_h(CTX["hr"]),
+                             json=_schedule_body(aid, [{"user_id": IV_UID, "is_lead": True}]))
+            assert r.status_code == 201, r.text
+            return r.json()["data"]["interview_id"]
+
+        iid = await book()
+        for hour in ("11", "13", "15"):
+            r = await c.patch(f"/api/v1/interviews/{iid}", headers=_h(CTX["hr"]), json={
+                "action": "RESCHEDULE", "comment": "panel clash",
+                "scheduled_start": at(31, f"{hour}:00"), "scheduled_end": at(31, f"{hour}:45")})
+            assert r.status_code == 200, r.text
+            iid = r.json()["data"]["interview_id"]
+        for _ in range(2):
+            r = await c.patch(f"/api/v1/interviews/{iid}", headers=_h(CTX["hr"]),
+                              json={"action": "CANCEL", "comment": "unwell"})
+            assert r.status_code == 200, r.text
+            iid = await book()
+
+        # still only one active interview per round
+        dup = await c.post("/api/v1/interviews", headers=_h(CTX["hr"]),
+                           json=_schedule_body(aid, [{"user_id": IV_UID, "is_lead": True}]))
+        assert dup.status_code == 409
+
+
+async def test_unsafe_meeting_link_rejected() -> None:
+    async with _client() as c:
+        aid = await _shortlisted_app(c)
+        body = _schedule_body(aid, [{"user_id": IV_UID, "is_lead": True}])
+        body["meeting_link"] = "javascript:alert(1)"
+        r = await c.post("/api/v1/interviews", json=body, headers=_h(CTX["hr"]))
+        assert r.status_code == 422

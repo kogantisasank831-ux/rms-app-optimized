@@ -57,6 +57,6 @@ async def run(
         entity_type="INTERVIEW",
         entity_id=str(interview_id),
         schema_model=FeedbackSummaryOutput,
-        max_tokens=1200,
+        max_tokens=2500,
         triggered_by=triggered_by,
     )

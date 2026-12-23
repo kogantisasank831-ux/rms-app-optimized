@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { createUser, listRoles, listUsers, setUserActive, updateUser, uploadUserPhoto, type DirectoryUser } from "../../api/endpoints/users";
+import { createUser, listRoles, listUsers, resetUserPassword, setUserActive, updateUser, uploadUserPhoto, type DirectoryUser } from "../../api/endpoints/users";
 import { Avatar } from "../../components/Avatar";
 import { NeuralLoader, useDelayedFlag } from "../../components/NeuralLoader";
+import { useDebounced } from "../../hooks/useDebounced";
 import { useObjectUrl } from "../../hooks/useObjectUrl";
 
 export default function Users() {
@@ -14,9 +15,13 @@ export default function Users() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [credentials, setCredentials] = useState<Credentials | null>(null);
+
+  const term = useDebounced(q.trim());
   const usersQ = useQuery({
-    queryKey: ["users", "admin", q],
-    queryFn: () => listUsers({ q, include_inactive: true, limit: 100 }),
+    queryKey: ["users", "admin", term],
+    queryFn: () => listUsers({ q: term, include_inactive: true, limit: 100 }),
+    placeholderData: keepPreviousData,
   });
   const items = usersQ.data?.items ?? [];
   const showLoader = useDelayedFlag(usersQ.isLoading);
@@ -29,6 +34,12 @@ export default function Users() {
       qc.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (e) => setError((e as { message?: string }).message ?? "Update failed"),
+  });
+
+  const reset = useMutation({
+    mutationFn: (u: DirectoryUser) => resetUserPassword(u.user_id),
+    onSuccess: (r, u) => { setError(null); setResult(null); setCredentials({ name: u.full_name, email: u.email, password: r.temporary_password }); },
+    onError: (e) => setError((e as { message?: string }).message ?? "Could not reset the password"),
   });
 
   return (
@@ -54,7 +65,7 @@ export default function Users() {
           : usersQ.isError ? <div className="card-pad error-text">Couldn't load employees. Please try again.</div>
             : (
               <table className="dt">
-                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Designation</th><th>Status</th><th style={{ width: 170 }} /></tr></thead>
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Designation</th><th>Status</th><th style={{ width: 280 }} /></tr></thead>
                 <tbody>
                   {items.map((u) => {
                     const active = u.is_active ?? true;
@@ -75,6 +86,10 @@ export default function Users() {
                         <td>
                           <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
                             <button className="btn-sm btn-ghost" onClick={() => { setResult(null); setError(null); setEditing(u); }}>Edit</button>
+                            <button className="btn-sm btn-ghost" disabled={reset.isPending}
+                              onClick={() => { if (window.confirm(`Reset the password for ${u.full_name}? Their current password stops working.`)) reset.mutate(u); }}>
+                              Reset password
+                            </button>
                             <button className="btn-sm btn-ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(u)}>
                               {active ? "Deactivate" : "Reactivate"}
                             </button>
@@ -92,9 +107,11 @@ export default function Users() {
       {creating && (
         <NewEmployeeModal
           onClose={() => setCreating(false)}
-          onDone={(msg) => { setCreating(false); setError(null); setResult(msg); qc.invalidateQueries({ queryKey: ["users"] }); }}
+          onDone={(msg, created) => { setCreating(false); setError(null); setResult(msg); setCredentials(created); qc.invalidateQueries({ queryKey: ["users"] }); }}
         />
       )}
+
+      {credentials && <CredentialsModal {...credentials} onClose={() => setCredentials(null)} />}
 
       {editing && (
         <EditEmployeeModal
@@ -107,7 +124,31 @@ export default function Users() {
   );
 }
 
-function NewEmployeeModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
+interface Credentials { name: string; email: string; password: string }
+
+/** Shows a generated password. The server keeps only its hash, so this is the one chance to copy it. */
+function CredentialsModal({ name, email, password, onClose }: Credentials & { onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="modal-overlay">
+      <div className="modal" role="dialog" aria-label="Temporary password">
+        <h3>Temporary password for {name}</h3>
+        <div className="sub" style={{ marginBottom: 12 }}>
+          Copy it now and pass it on to {email}. It is not shown again. They can change it from their profile.
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <input readOnly value={password} aria-label="Temporary password" onFocus={(e) => e.target.select()} style={{ fontFamily: "monospace" }} />
+          <button className="btn-ghost" onClick={() => { void navigator.clipboard?.writeText(password).then(() => setCopied(true)); }}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}><button onClick={onClose}>Done</button></div>
+      </div>
+    </div>
+  );
+}
+
+function NewEmployeeModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: string, created: Credentials | null) => void }) {
   const rolesQ = useQuery({ queryKey: ["users", "roles"], queryFn: listRoles });
   const roles = rolesQ.data ?? [];
   const [fullName, setFullName] = useState("");
@@ -117,7 +158,8 @@ function NewEmployeeModal({ onClose, onDone }: { onClose: () => void; onDone: (m
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const effectiveRole = role || roles[0]?.role_code || "";
+  // Start from the role with the least access, so nobody becomes an administrator by accident.
+  const effectiveRole = role || (roles.some((r) => r.role_code === "INTERVIEWER") ? "INTERVIEWER" : "");
 
   const m = useMutation({
     mutationFn: () => createUser({
@@ -127,7 +169,10 @@ function NewEmployeeModal({ onClose, onDone }: { onClose: () => void; onDone: (m
       designation: designation.trim() || null,
       password: password.trim() || null,
     }),
-    onSuccess: () => onDone(`Added ${fullName.trim()}. They can now be picked as a panelist.`),
+    onSuccess: (u) => onDone(
+      `Added ${u.full_name}. They can now be picked as a panelist.`,
+      u.temporary_password ? { name: u.full_name, email: u.email, password: u.temporary_password } : null,
+    ),
     onError: (e) => setError((e as { message?: string }).message ?? "Could not create employee"),
   });
 
@@ -142,12 +187,13 @@ function NewEmployeeModal({ onClose, onDone }: { onClose: () => void; onDone: (m
         <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
         <label style={{ marginTop: 12 }}>Role</label>
         <select value={effectiveRole} onChange={(e) => setRole(e.target.value)}>
+          {!effectiveRole && <option value="">Select a role…</option>}
           {roles.map((r) => <option key={r.role_code} value={r.role_code}>{r.role_name}</option>)}
         </select>
         <label style={{ marginTop: 12 }}>Designation</label>
         <input value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="e.g. Principal Engineer (optional)" />
         <label style={{ marginTop: 12 }}>Temporary password</label>
-        <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Leave blank for default (Passw0rd!23)" />
+        <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Leave blank to generate one" />
         {error && <p className="error-text">{error}</p>}
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
           <button className="btn-ghost" onClick={onClose}>Cancel</button>

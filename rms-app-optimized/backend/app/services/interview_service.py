@@ -11,6 +11,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.agents import feedback_summarization, interview_questions, interview_scheduling
 from app.core.config import settings
@@ -119,10 +120,19 @@ async def schedule(db: AsyncSession, user: User, payload) -> dict:
     for p in payload.panelists:
         iv.panelists.append(InterviewPanelist(user_id=uuid.UUID(p.user_id), is_lead=p.is_lead))
     db.add(iv)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise ConflictError(
+            "An active interview already exists for this application/round", code="RMS-E-4091"
+        ) from exc
+
+    # Read once: a rollback further down expires `iv`, and touching it then would fail.
+    interview_id = iv.interview_id
 
     await audit_service.record(
-        db, entity_type="INTERVIEW", entity_id=str(iv.interview_id), action="CREATE",
+        db, entity_type="INTERVIEW", entity_id=str(interview_id), action="CREATE",
         performed_by=user.user_id,
         after_state={"application_id": str(app_id), "round": payload.round, "status": "SCHEDULED"},
     )
@@ -130,15 +140,9 @@ async def schedule(db: AsyncSession, user: User, payload) -> dict:
         await notification_service.notify(
             db, user_id=p.user_id, title=f"Interview scheduled: {payload.round}",
             body=f"You are on the panel for an interview on {payload.scheduled_start}",
-            link_path=f"/interviews/{iv.interview_id}",
+            link_path=f"/interviews/{interview_id}",
         )
-    try:
-        await db.commit()
-    except IntegrityError as exc:
-        await db.rollback()
-        raise ConflictError(
-            "An active interview already exists for this application/round", code="RMS-E-4091"
-        ) from exc
+    await db.commit()
 
     # Auto-advance the pipeline stage to match the scheduled round, so the candidate card moves
     # into the correct Round column immediately. Best-effort: only advances one step from the
@@ -160,7 +164,7 @@ async def schedule(db: AsyncSession, user: User, payload) -> dict:
             await db.rollback()
             _log.warning("auto-advance after scheduling failed for %s: %s", app_id, exc)
 
-    refreshed = await interview_repo.get_by_id(db, iv.interview_id)
+    refreshed = await interview_repo.get_by_id(db, interview_id)
     latest_app = await application_repo.get_by_id(db, app_id)
     result = serialize(refreshed)
     # The client uses this authoritative value to decide whether the auto-advance completed or a
@@ -204,6 +208,7 @@ async def suggest_slots(db: AsyncSession, user: User, payload) -> dict:
         for pid in panelist_ids
     ]
 
+    await db.commit()  # give the connection back to the pool during the slow AI call
     result = await interview_scheduling.run(
         application_id=_parse_uuid(payload.application_id, "application_id"),
         round=payload.round,
@@ -234,6 +239,7 @@ async def list_my(db: AsyncSession, user: User) -> list[dict]:
             .join(Application, Application.application_id == Interview.application_id)
             .join(Candidate, Candidate.candidate_id == Application.candidate_id)
             .where(InterviewPanelist.user_id == user.user_id)
+            .options(defer(Interview.ai_interview_questions))  # large, and only shown on the detail page
             .order_by(Interview.scheduled_start)
         )
     ).unique().all()
@@ -275,10 +281,13 @@ async def patch(db: AsyncSession, user: User, interview_id: uuid.UUID, payload) 
             scheduled_start=payload.scheduled_start, scheduled_end=payload.scheduled_end,
             mode=iv.mode, meeting_link=iv.meeting_link, location=iv.location,
             status="SCHEDULED", rescheduled_from=iv.interview_id, created_by=user.user_id,
+            ai_interview_questions=iv.ai_interview_questions,  # same candidate and round
         )
         for p in iv.panelists:
             new_iv.panelists.append(InterviewPanelist(user_id=p.user_id, is_lead=p.is_lead))
+        # Close the old slot in the database first: only one SCHEDULED row per round is allowed.
         iv.status = "RESCHEDULED"
+        await db.flush()
         db.add(new_iv)
         await db.flush()
         result_iv = new_iv
@@ -500,6 +509,7 @@ async def summarize_feedback(db: AsyncSession, user: User, interview_id: uuid.UU
         for p in prior
     ]
 
+    await db.commit()  # give the connection back to the pool during the slow AI call
     result = await feedback_summarization.run(
         interview_id=interview_id,
         round=iv.round,
@@ -589,8 +599,8 @@ def _can_view_interview(user: User, app: Application, iv: Interview) -> bool:
     """View access: ADMIN/HR; the HM who owns the RRF; any assigned panelist (INTERVIEWER)."""
     if user.role_code in ("ADMIN", "HR"):
         return True
-    if user.role_code == "HIRING_MANAGER":
-        return app.rrf.created_by == user.user_id
+    if user.role_code == "HIRING_MANAGER" and app.rrf.created_by == user.user_id:
+        return True
     return any(p.user_id == user.user_id for p in iv.panelists)
 
 
@@ -694,6 +704,7 @@ async def generate_questions(db: AsyncSession, user: User, interview_id: uuid.UU
         if isinstance(nxt, list):
             prior_focus.extend(str(x) for x in nxt)
 
+    await db.commit()  # give the connection back to the pool during the slow AI call
     result = await interview_questions.run(
         interview_id=interview_id,
         round=iv.round,

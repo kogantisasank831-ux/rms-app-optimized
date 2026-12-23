@@ -17,6 +17,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import at, day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -74,7 +75,7 @@ async def _setup() -> dict:
             "position_title": "Feedback Test Role", "positions_count": 3,
             "assignment_location": "Offshore (India)", "justification": "fb tests",
             "project_name": "Smart Load", "project_type": "T_AND_M",
-            "needed_by_date": "2026-10-01", "min_experience_years": 3, "bu_id": BU_ID,
+            "needed_by_date": day(90), "min_experience_years": 3, "bu_id": BU_ID,
             "skills": [{"skill_id": sid, "req_type": "ESSENTIAL", "priority": 5}],
         })).json()["data"]["rrf_id"]
         await c.post(f"/api/v1/rrfs/{rid}/transition", headers=_h(hm), json={"action": "SUBMIT", "comment": "go"})
@@ -99,8 +100,8 @@ async def _shortlisted_app(c) -> str:
 
 
 async def _schedule(c, aid, rnd, lead=IV_UID) -> str:
-    body = {"application_id": aid, "round": rnd, "scheduled_start": "2026-08-01T09:30:00Z",
-            "scheduled_end": "2026-08-01T10:30:00Z", "mode": "VIDEO",
+    body = {"application_id": aid, "round": rnd, "scheduled_start": at(30, "09:30"),
+            "scheduled_end": at(30, "10:30"), "mode": "VIDEO",
             "panelists": [{"user_id": lead, "is_lead": True}]}
     r = await c.post("/api/v1/interviews", json=body, headers=_h(CTX["hr"]))
     assert r.status_code == 201, r.text

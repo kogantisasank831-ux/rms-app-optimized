@@ -43,12 +43,13 @@ async def create_candidate(
 
 @router.get("")
 async def list_candidates(
+    q: str | None = Query(default=None, max_length=120, description="Match on name, email or company"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(*_READ_ROLES)),
 ) -> dict:
-    items, meta = await candidate_service.list_candidates(db, user, page=page, limit=limit)
+    items, meta = await candidate_service.list_candidates(db, user, page=page, limit=limit, q=q)
     return {"success": True, "data": items, "meta": meta}
 
 

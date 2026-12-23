@@ -4,6 +4,7 @@ state transitions (T-202), and JD versions via the jd_creation agent (T-203).
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,10 @@ from app.schemas.rrf import RrfCreate, RrfUpdate, TransitionRequest
 from app.services import jd_service, rrf_service
 
 router = APIRouter(prefix="/rrfs", tags=["rrfs"])
+
+RrfStatus = Literal[
+    "DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "ON_HOLD", "CANCEL_REQUESTED", "CANCELLED", "CLOSED",
+]
 
 _READ_ROLES = ("ADMIN", "HR", "HIRING_MANAGER", "BU_HEAD")
 _WRITE_ROLES = ("ADMIN", "HIRING_MANAGER")
@@ -38,7 +43,7 @@ async def create_rrf(
 
 @router.get("")
 async def list_rrfs(
-    status_filter: str | None = Query(default=None, alias="status"),
+    status_filter: RrfStatus | None = Query(default=None, alias="status"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),

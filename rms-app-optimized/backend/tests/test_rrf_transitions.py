@@ -7,6 +7,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -51,7 +52,7 @@ async def _create_rrf(c, t, *, essential: bool = True) -> str:
         "position_title": "Solace Engineer", "positions_count": 1,
         "assignment_location": "Offshore (India)", "justification": "billable migration",
         "project_name": "Smart Load", "project_type": "T_AND_M",
-        "needed_by_date": "2026-09-01", "min_experience_years": 3, "bu_id": BU_ID,
+        "needed_by_date": day(60), "min_experience_years": 3, "bu_id": BU_ID,
         "skills": [{"skill_id": sid, "req_type": "ESSENTIAL" if essential else "DESIRED", "priority": 5}],
     }
     r = await c.post("/api/v1/rrfs", json=payload, headers=_h(t))

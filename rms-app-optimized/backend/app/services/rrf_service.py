@@ -21,6 +21,11 @@ from app.services import audit_service, notification_service
 from app.utils import pagination
 
 _EDITABLE_STATUSES = {"DRAFT", "REJECTED"}
+# Columns that may be emptied by sending null; for the rest, null means "leave unchanged".
+_CLEARABLE = {
+    "base_location", "salary_range", "shift_hours", "reporting_to", "scope_of_work",
+    "responsibilities", "education_qualification", "hr_rep_user_id",
+}
 
 
 # --------------------------------------------------------------------------- helpers
@@ -200,12 +205,14 @@ async def update_rrf(db: AsyncSession, user: User, rrf_id: uuid.UUID, payload) -
     skills = data.pop("skills", None)
     if "hr_rep_user_id" in data:
         data["hr_rep_user_id"] = _parse_uuid(data["hr_rep_user_id"], "hr_rep_user_id")
+    data = {k: v for k, v in data.items() if v is not None or k in _CLEARABLE}
     for key, value in data.items():
         setattr(rrf, key, value)
 
     if skills is not None:
         await _validate_skills(db, payload.skills)
         rrf.skills.clear()
+        await db.flush()  # delete the old rows first: a kept skill has the same primary key
         for s in payload.skills:
             rrf.skills.append(RrfSkill(skill_id=s.skill_id, req_type=s.req_type, priority=s.priority))
 
@@ -303,7 +310,8 @@ async def match_candidates(db: AsyncSession, user: User, rrf_id: uuid.UUID) -> d
                 "SELECT c.candidate_id, c.full_name, c.total_experience_years, c.cv_text, c.parsed_cv "
                 "FROM applications a JOIN candidates c ON c.candidate_id = a.candidate_id "
                 "WHERE a.rrf_id = :r AND a.status = 'ACTIVE' "
-                "AND a.current_stage IN ('APPLIED','SCREENING','SHORTLISTED') LIMIT 10"
+                "AND a.current_stage IN ('APPLIED','SCREENING','SHORTLISTED') "
+                "ORDER BY a.created_at DESC LIMIT 10"
             ),
             {"r": str(rrf_id)},
         )
@@ -329,9 +337,11 @@ async def match_candidates(db: AsyncSession, user: User, rrf_id: uuid.UUID) -> d
             "skills_or_excerpt": skills_or_excerpt,
         })
 
+    min_experience = float(rrf.min_experience_years)
+    await db.commit()  # give the connection back to the pool during the slow AI call
     return await candidate_matching.run(
         rrf_id=rrf_id, canonical_skills=canonical,
-        min_experience_years=float(rrf.min_experience_years),
+        min_experience_years=min_experience,
         candidates=candidates, triggered_by=user.user_id,
     )
 
@@ -347,6 +357,7 @@ async def transition(db: AsyncSession, user: User, rrf_id: uuid.UUID, action: st
     if rule is None:
         raise TransitionError(f"Unknown action '{action}'", code="RMS-E-4221")
 
+    await rrf_repo.lock_by_id(db, rrf_id)
     rrf = await rrf_repo.get_by_id(db, rrf_id)
     if rrf is None:
         raise NotFoundError("RRF not found", code="RMS-E-4041")

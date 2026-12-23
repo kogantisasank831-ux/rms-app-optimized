@@ -13,9 +13,10 @@ import uuid
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer, lazyload
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
-from app.core.security import create_access_token, get_password_hash
+from app.core.security import create_access_token, hash_password, validate_new_password
 from app.models.application import Application
 from app.models.candidate import Candidate
 from app.models.interview import Interview
@@ -26,15 +27,14 @@ from app.repositories import application_repo, candidate_repo, offer_repo, user_
 from app.services import (
     audit_service,
     avatar_service,
+    candidate_service,
     offer_service,
     pipeline_service,
     storage_service,
 )
 from app.utils.cv_text_extract import extract_text
 
-_ALLOWED_EXT = {"pdf", "docx"}
-_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
-_DUMMY_MEETING = "https://teams.microsoft.com/l/meetup-join/recruitment-hub-demo"
+_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 # --------------------------------------------------------------------------- signup / auth
@@ -47,14 +47,15 @@ async def signup(
     email = (email or "").strip().lower()
     if not full_name or not email or not password:
         raise ValidationError("Name, email and password are required", code="RMS-E-4001")
-    if len(password) < 6:
-        raise ValidationError("Password must be at least 6 characters", code="RMS-E-4001")
-
-    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-    if ext not in _ALLOWED_EXT:
-        raise ValidationError("Resume must be a .pdf or .docx file", code="RMS-E-4001")
-    if not data:
-        raise ValidationError("Resume file is empty", code="RMS-E-4001")
+    if len(full_name) > 120:
+        raise ValidationError("Name must be at most 120 characters", code="RMS-E-4001")
+    if len(email) > 255 or not _EMAIL.fullmatch(email):
+        raise ValidationError("Enter a valid email address", code="RMS-E-4001")
+    phone = (phone or "").strip() or None
+    if phone and len(phone) > 20:
+        raise ValidationError("Phone number must be at most 20 characters", code="RMS-E-4001")
+    validate_new_password(password)
+    candidate_service.validate_cv(filename, data)
 
     if await user_repo.get_by_email(db, email) is not None:
         raise ConflictError("An account with this email already exists — please sign in.", code="RMS-E-4091")
@@ -71,7 +72,7 @@ async def signup(
 
     now = datetime.datetime.now(datetime.timezone.utc)
     user = User(
-        user_id=uuid.uuid4(), email=email, password_hash=get_password_hash(password),
+        user_id=uuid.uuid4(), email=email, password_hash=await hash_password(password),
         full_name=full_name, role_id=role.role_id, designation="Applicant",
         is_active=True, created_at=now, updated_at=now,
     )
@@ -79,8 +80,7 @@ async def signup(
     await db.flush()
 
     candidate_id = uuid.uuid4()
-    safe = _SAFE.sub("_", filename).strip("_") or "cv"
-    key = f"{storage_service.CV_PREFIX}{now.year}/{now.month:02d}/{candidate_id}_{safe}"
+    key = candidate_service.cv_object_key(candidate_id, filename, now)
     cv_text = await run_in_threadpool(extract_text, filename, data)
     await storage_service.put_object(
         key, data, content_type or "application/octet-stream",
@@ -88,7 +88,7 @@ async def signup(
     )
     candidate = Candidate(
         candidate_id=candidate_id, full_name=full_name, email=email, phone=phone,
-        source="CAREER_PORTAL", cv_object_key=key, cv_file_name=filename,
+        source="CAREER_PORTAL", cv_object_key=key, cv_file_name=filename[-200:],
         cv_text=cv_text or None, created_by=user.user_id,
     )
     db.add(candidate)
@@ -223,6 +223,12 @@ async def respond_offer(db: AsyncSession, user: User, offer_id: str, action: str
     if app is None or app.candidate_id != candidate.candidate_id:
         raise ForbiddenError("This offer is not associated with your account.", code="RMS-E-4031")
 
+    if action == "ACCEPT" and offer.valid_until and offer.valid_until < _today():
+        raise ValidationError(
+            f"This offer expired on {offer.valid_until:%d %B %Y}. Please contact the recruitment team.",
+            code="RMS-E-4001",
+        )
+
     default = (
         "Candidate accepted the offer via the careers portal."
         if action == "ACCEPT"
@@ -236,12 +242,13 @@ async def respond_offer(db: AsyncSession, user: User, offer_id: str, action: str
 
 
 # --------------------------------------------------------------------------- my portal
-async def _offer_view(db: AsyncSession, application_id: uuid.UUID) -> dict | None:
-    offer = (
-        await db.execute(select(Offer).where(Offer.application_id == application_id))
-    ).scalar_one_or_none()
-    if offer is None:
-        return None
+def _today() -> datetime.date:
+    """The date in the westernmost time zone (UTC-12), so an offer stays open until its last day
+    has ended for every candidate, wherever they are."""
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=12)).date()
+
+
+async def _offer_view(offer: Offer) -> dict:
     letter_url = None
     if offer.letter_object_key and offer.status in ("RELEASED", "ACCEPTED"):
         letter_url = await storage_service.presigned_get_url(offer.letter_object_key, ensure_exists=False)
@@ -254,30 +261,21 @@ async def _offer_view(db: AsyncSession, application_id: uuid.UUID) -> dict | Non
         "work_location": offer.work_location,
         "joining_date": offer.joining_date.isoformat() if offer.joining_date else None,
         "valid_until": offer.valid_until.isoformat() if offer.valid_until else None,
+        "expired": bool(offer.status == "RELEASED" and offer.valid_until and offer.valid_until < _today()),
         "letter_url": letter_url,
     }
 
 
-async def _interviews_view(db: AsyncSession, application_id: uuid.UUID) -> list[dict]:
-    rows = (
-        await db.execute(
-            select(Interview)
-            .where(Interview.application_id == application_id, Interview.status == "SCHEDULED")
-            .order_by(Interview.scheduled_start)
-        )
-    ).unique().scalars().all()
-    out = []
-    for iv in rows:
-        out.append({
-            "interview_id": str(iv.interview_id),
-            "round": iv.round,
-            "mode": iv.mode,
-            "scheduled_start": iv.scheduled_start.isoformat() if iv.scheduled_start else None,
-            "scheduled_end": iv.scheduled_end.isoformat() if iv.scheduled_end else None,
-            "location": iv.location,
-            "join_link": iv.meeting_link or (_DUMMY_MEETING if iv.mode != "IN_PERSON" else None),
-        })
-    return out
+def _interview_view(iv: Interview) -> dict:
+    return {
+        "interview_id": str(iv.interview_id),
+        "round": iv.round,
+        "mode": iv.mode,
+        "scheduled_start": iv.scheduled_start.isoformat() if iv.scheduled_start else None,
+        "scheduled_end": iv.scheduled_end.isoformat() if iv.scheduled_end else None,
+        "location": iv.location,
+        "join_link": iv.meeting_link,
+    }
 
 
 async def my_portal(db: AsyncSession, user: User) -> dict:
@@ -298,8 +296,28 @@ async def my_portal(db: AsyncSession, user: User) -> dict:
         )
     ).unique().scalars().all()
 
+    # One query each for all applications, instead of two per application. Drafts stay private to HR.
+    app_ids = [a.application_id for a in apps]
+    offers = {
+        o.application_id: o
+        for o in (
+            await db.execute(select(Offer).where(Offer.application_id.in_(app_ids), Offer.status != "DRAFT"))
+        ).scalars()
+    }
+    interviews: dict[uuid.UUID, list[Interview]] = {}
+    for iv in (
+        await db.execute(
+            select(Interview)
+            .where(Interview.application_id.in_(app_ids), Interview.status == "SCHEDULED")
+            .options(lazyload(Interview.panelists), defer(Interview.ai_interview_questions))
+            .order_by(Interview.scheduled_start)
+        )
+    ).scalars():
+        interviews.setdefault(iv.application_id, []).append(iv)
+
     applications = []
     for app in apps:
+        offer = offers.get(app.application_id)
         applications.append({
             "application_id": str(app.application_id),
             "rrf_id": str(app.rrf_id),
@@ -309,7 +327,7 @@ async def my_portal(db: AsyncSession, user: User) -> dict:
             "current_stage": app.current_stage,
             "status": app.status,
             "applied_at": app.created_at.isoformat() if app.created_at else None,
-            "offer": await _offer_view(db, app.application_id),
-            "interviews": await _interviews_view(db, app.application_id),
+            "offer": await _offer_view(offer) if offer else None,
+            "interviews": [_interview_view(iv) for iv in interviews.get(app.application_id, [])],
         })
     return {"profile": profile, "applications": applications}

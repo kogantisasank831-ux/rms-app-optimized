@@ -33,8 +33,13 @@ async def test_metrics_hr_full() -> None:
         r = await c.get("/api/v1/dashboard/metrics", headers=_h(t))
         assert r.status_code == 200, r.text
         data = r.json()["data"]
-        for key in ("open_rrfs", "pending_approvals", "pipeline_by_stage", "offer_acceptance_rate", "agent_usage"):
+        for key in ("open_rrfs", "pending_approvals", "pipeline_by_stage", "offer_acceptance_rate"):
             assert key in data and "value" in data[key] and "description" in data[key]
+
+        # agent usage is loaded separately so the main dashboard does not wait for it
+        r = await c.get("/api/v1/dashboard/insights", headers=_h(t))
+        assert r.status_code == 200, r.text
+        assert "value" in r.json()["data"]["agent_usage"]
 
 
 async def test_metrics_bu_head_excludes_candidate_data() -> None:

@@ -21,8 +21,8 @@ class InterviewCreate(BaseModel):
     scheduled_start: datetime.datetime
     scheduled_end: datetime.datetime
     mode: Mode = "VIDEO"
-    meeting_link: str | None = None
-    location: str | None = None
+    meeting_link: str | None = Field(default=None, max_length=300, pattern=r"^https?://")
+    location: str | None = Field(default=None, max_length=200)
     panelists: list[PanelistIn] = Field(default_factory=list)  # INV-05 (1..5) validated in service
 
 

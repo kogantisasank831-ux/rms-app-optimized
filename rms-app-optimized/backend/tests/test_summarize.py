@@ -13,6 +13,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import at, day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -67,7 +68,7 @@ async def _setup() -> dict:
             "position_title": "Summarize Test", "positions_count": 2,
             "assignment_location": "Offshore (India)", "justification": "sum tests",
             "project_name": "Smart Load", "project_type": "T_AND_M",
-            "needed_by_date": "2026-10-01", "min_experience_years": 3, "bu_id": BU_ID,
+            "needed_by_date": day(90), "min_experience_years": 3, "bu_id": BU_ID,
             "skills": [{"skill_id": sid, "req_type": "ESSENTIAL", "priority": 5}],
         })).json()["data"]["rrf_id"]
         await c.post(f"/api/v1/rrfs/{rid}/transition", headers=_h(hm), json={"action": "SUBMIT", "comment": "go"})
@@ -83,8 +84,8 @@ async def _setup() -> dict:
         await c.post(f"/api/v1/applications/{aid}/transition", headers=_h(hr),
                      json={"action": "ADVANCE", "comment": "shortlist"})
         iid = (await c.post("/api/v1/interviews", headers=_h(hr), json={
-            "application_id": aid, "round": "R1_TECH", "scheduled_start": "2026-08-01T09:30:00Z",
-            "scheduled_end": "2026-08-01T10:30:00Z", "mode": "VIDEO",
+            "application_id": aid, "round": "R1_TECH", "scheduled_start": at(30, "09:30"),
+            "scheduled_end": at(30, "10:30"), "mode": "VIDEO",
             "panelists": [{"user_id": IV_UID, "is_lead": True}]})).json()["data"]["interview_id"]
         await c.post(f"/api/v1/interviews/{iid}/feedback", headers=_h(hr), json={
             "overall_rating": 4.0, "recommendation": "SELECT",

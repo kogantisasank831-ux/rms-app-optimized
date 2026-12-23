@@ -8,7 +8,7 @@ T_07.xlsx
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.venv/
+.venv*/
 
 # Frontend
 node_modules/

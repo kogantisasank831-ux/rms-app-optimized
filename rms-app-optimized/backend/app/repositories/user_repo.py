@@ -44,12 +44,6 @@ async def insert(
     return user
 
 
-async def set_active(db: AsyncSession, user: User, is_active: bool) -> User:
-    user.is_active = is_active
-    await db.flush()
-    return user
-
-
 async def set_photo(db: AsyncSession, user: User, icon_key: str, profile_key: str) -> User:
     user.photo_icon_key = icon_key
     user.photo_object_key = profile_key

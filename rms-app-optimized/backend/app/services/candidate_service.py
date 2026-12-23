@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.errors import ConflictError, ValidationError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.models.candidate import Candidate
 from app.models.user import User
 from app.repositories import candidate_repo
@@ -25,7 +25,7 @@ _ALLOWED_EXT = {"pdf", "docx"}
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def _validate_file(filename: str, data: bytes) -> str:
+def validate_cv(filename: str, data: bytes) -> str:
     ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
     if ext not in _ALLOWED_EXT:
         raise ValidationError("CV must be a .pdf or .docx file", code="RMS-E-4001")
@@ -37,22 +37,22 @@ def _validate_file(filename: str, data: bytes) -> str:
     return ext
 
 
-def _object_key(candidate_id: uuid.UUID, filename: str, now: datetime.datetime) -> str:
-    safe = _SAFE.sub("_", filename).strip("_") or "cv"
+def cv_object_key(candidate_id: uuid.UUID, filename: str, now: datetime.datetime) -> str:
+    safe = _SAFE.sub("_", filename).strip("_")[-150:] or "cv"  # keep the extension; column is 300
     return f"{storage_service.CV_PREFIX}{now.year}/{now.month:02d}/{candidate_id}_{safe}"
 
 
 async def create_candidate(
     db: AsyncSession, user: User, payload, filename: str, content_type: str, data: bytes
 ) -> dict:
-    _validate_file(filename, data)
+    validate_cv(filename, data)
 
     if await candidate_repo.get_by_email(db, payload.email) is not None:
         raise ConflictError(f"A candidate with email {payload.email} already exists", code="RMS-E-4091")
 
     candidate_id = uuid.uuid4()
     now = datetime.datetime.now(datetime.timezone.utc)
-    key = _object_key(candidate_id, filename, now)
+    key = cv_object_key(candidate_id, filename, now)
 
     cv_text = await run_in_threadpool(extract_text, filename, data)
 
@@ -75,7 +75,7 @@ async def create_candidate(
         expected_ctc=payload.expected_ctc,
         source=payload.source,
         cv_object_key=key,
-        cv_file_name=filename,
+        cv_file_name=filename[-200:],
         cv_text=cv_text or None,
         created_by=user.user_id,
     )
@@ -108,10 +108,10 @@ def _list_item(c: Candidate) -> dict:
     }
 
 
-async def list_candidates(db: AsyncSession, user: User, *, page: int, limit: int) -> tuple[list[dict], dict]:
+async def list_candidates(db: AsyncSession, user: User, *, page: int, limit: int, q: str | None = None) -> tuple[list[dict], dict]:
     p = pagination.resolve(page, limit)
     hm_id = user.user_id if user.role_code == "HIRING_MANAGER" else None
-    rows, total = await candidate_repo.list_scoped(db, hm_user_id=hm_id, limit=p.limit, offset=p.offset)
+    rows, total = await candidate_repo.list_scoped(db, hm_user_id=hm_id, limit=p.limit, offset=p.offset, q=q)
     items = []
     for c in rows:
         item = _list_item(c)
@@ -121,16 +121,13 @@ async def list_candidates(db: AsyncSession, user: User, *, page: int, limit: int
 
 
 async def get_candidate(db: AsyncSession, user: User, candidate_id: uuid.UUID) -> dict:
-    from app.core.errors import ForbiddenError, NotFoundError
-
     c = await candidate_repo.get_by_id(db, candidate_id)
     if c is None:
         raise NotFoundError("Candidate not found", code="RMS-E-4041")
 
     if user.role_code == "HIRING_MANAGER":
         # HM may see only candidates linked to their own RRFs
-        scoped, _ = await candidate_repo.list_scoped(db, hm_user_id=user.user_id, limit=1000, offset=0)
-        if candidate_id not in {x.candidate_id for x in scoped}:
+        if not await candidate_repo.is_visible_to_hm(db, candidate_id, user.user_id):
             raise ForbiddenError("Not permitted to access this candidate", code="RMS-E-4031")
 
     cv_url = await storage_service.presigned_get_url(c.cv_object_key, ensure_exists=False)

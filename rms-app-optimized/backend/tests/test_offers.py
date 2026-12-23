@@ -17,6 +17,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -75,7 +76,7 @@ async def _approved_rrf(c, ctx: dict, positions_count: int) -> str:
         "position_title": "Offer Test Role", "positions_count": positions_count,
         "assignment_location": "Offshore (India)", "justification": "offer tests",
         "project_name": "Smart Load", "project_type": "T_AND_M",
-        "needed_by_date": "2026-10-01", "min_experience_years": 3, "bu_id": BU_ID,
+        "needed_by_date": day(90), "min_experience_years": 3, "bu_id": BU_ID,
         "skills": [{"skill_id": ctx["sid"], "req_type": "ESSENTIAL", "priority": 5}],
     })).json()["data"]["rrf_id"]
     await c.post(f"/api/v1/rrfs/{rid}/transition", headers=_h(ctx["hm"]), json={"action": "SUBMIT", "comment": "go"})
@@ -104,7 +105,7 @@ async def _app(c, *, at_offer: bool, rid: str | None = None) -> str:
 
 def _offer_body(aid: str) -> dict:
     return {"application_id": aid, "designation": "Senior Engineer", "ctc_annual": "INR 30,00,000",
-            "joining_date": "2026-09-15", "work_location": "Kolkata", "valid_until": "2026-08-31"}
+            "joining_date": day(45), "work_location": "Kolkata", "valid_until": day(20)}
 
 
 async def _make_offer(c, aid) -> str:
@@ -118,7 +119,7 @@ async def test_create_requires_offer_stage() -> None:
         aid = await _app(c, at_offer=False)  # stays at SCREENING
         r = await c.post("/api/v1/offers", json=_offer_body(aid), headers=_h(CTX["hr"]))
         assert r.status_code == 422
-        assert r.json()["error"]["code"] == "RMS-E-4001"
+        assert r.json()["error"]["code"] == "RMS-E-4221"
 
 
 async def test_release_requires_letter() -> None:
@@ -197,3 +198,41 @@ async def test_hm_cannot_create_offer() -> None:
         aid = await _app(c, at_offer=True)
         r = await c.post("/api/v1/offers", json=_offer_body(aid), headers=_h(CTX["hm"]))
         assert r.status_code == 403
+
+
+async def test_draft_can_be_edited_but_a_released_letter_is_fixed() -> None:
+    async with _client() as c:
+        oid = await _make_offer(c, await _app(c, at_offer=True))
+        edit = await c.patch(f"/api/v1/offers/{oid}", headers=_h(CTX["hr"]),
+                             json={"joining_date": day(50), "designation": "Lead Engineer"})
+        assert edit.status_code == 200, edit.text
+        assert edit.json()["data"]["designation"] == "Lead Engineer"
+
+        await c.post(f"/api/v1/offers/{oid}/generate-letter", headers=_h(CTX["hr"]))
+        await c.post(f"/api/v1/offers/{oid}/transition", headers=_h(CTX["hr"]),
+                     json={"action": "RELEASE", "comment": "release"})
+        again = await c.post(f"/api/v1/offers/{oid}/generate-letter", headers=_h(CTX["hr"]))
+        assert again.status_code == 422
+        got = await c.get(f"/api/v1/offers/{oid}", headers=_h(CTX["hr"]))
+        assert got.json()["data"]["letter_url"].startswith("http")
+
+
+async def test_hiring_manager_sees_only_offers_on_own_requisitions() -> None:
+    async with _client() as c:
+        rid = await _approved_rrf(c, CTX, positions_count=1)
+        oid = await _make_offer(c, await _app(c, at_offer=True, rid=rid))
+        with _db() as cx, cx.cursor() as cur:  # hand the requisition to somebody else
+            cur.execute("UPDATE rrf SET created_by=(SELECT user_id FROM users WHERE email='hr@rms.local') "
+                        "WHERE rrf_id=%s", (rid,))
+            cx.commit()
+        assert (await c.get(f"/api/v1/offers/{oid}", headers=_h(CTX["hm"]))).status_code == 403
+        listed = await c.get("/api/v1/offers?limit=100", headers=_h(CTX["hm"]))
+        assert oid not in [o["offer_id"] for o in listed.json()["data"]]
+
+
+def test_letter_escapes_html_in_names() -> None:
+    from app.utils import pdf_render
+
+    env = pdf_render._env
+    template = env.from_string("{{ name }}")
+    assert "<img" not in template.render(name='<img src="file:///etc/passwd">')
