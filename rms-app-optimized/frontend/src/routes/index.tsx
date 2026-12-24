@@ -7,7 +7,9 @@ import { BrandLoader } from "../components/BrandLoader";
 import { ProtectedRoute } from "../components/ProtectedRoute";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
+const ForgotPassword = lazy(() => import("../pages/ForgotPassword"));
 const Login = lazy(() => import("../pages/Login"));
+const ResetPassword = lazy(() => import("../pages/ResetPassword"));
 const AuditLog = lazy(() => import("../pages/admin/AuditLog"));
 const SkillImport = lazy(() => import("../pages/admin/SkillImport"));
 const Users = lazy(() => import("../pages/admin/Users"));
@@ -42,6 +44,10 @@ export function AppRoutes() {
     <Suspense fallback={<BrandLoader />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword key="staff" />} />
+        <Route path="/reset-password" element={<ResetPassword key="staff" />} />
+        <Route path="/careers/forgot-password" element={<ForgotPassword key="careers" careers />} />
+        <Route path="/careers/reset-password" element={<ResetPassword key="careers" careers />} />
         <Route path="/careers" element={<Landing />} />
         <Route path="/careers/roles" element={<Portal />} />
         <Route path="/careers/jobs/:jobCode" element={<JobDetail />} />

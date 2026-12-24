@@ -53,6 +53,8 @@ export default function CandidateLogin() {
                   <button type="button" className="toggle" onClick={() => setShow(!show)}><Icon path={show ? Ic.eyeOff : Ic.eye} size={16} /></button></div>
               </div>
 
+              <p style={{ margin: "-6px 0 16px", textAlign: "right", fontSize: ".85rem" }}><Link to="/careers/forgot-password">Forgot password?</Link></p>
+
               {error && <p className="error-text" style={{ marginTop: 0 }}>{error}</p>}
 
               <button type="submit" className="auth-primary" disabled={submitting}>

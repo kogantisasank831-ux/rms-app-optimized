@@ -22,6 +22,20 @@ Anywhere other than your own machine, set these in `.env` first:
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The seed then creates only that administrator and no demo accounts.
 - `MINIO_PUBLIC_ENDPOINT`: the address browsers use to reach MinIO, for CV, photo and letter links.
 - `POSTGRES_PASSWORD` and `MINIO_ROOT_PASSWORD`.
+- The email settings below.
+
+## Email
+
+The app emails candidates when an interview is scheduled, moved or cancelled, and when an offer is shared or
+withdrawn. It also sends "Forgot password" links to staff and candidates. Any provider with an SMTP server works:
+
+1. Set `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `EMAIL_FROM` in `.env` (and `SMTP_PORT` / `SMTP_SECURITY`
+   if your provider does not use 587 with STARTTLS).
+2. Set `EMAIL_TIMEZONE`, for example `Asia/Kolkata`. Interview times in emails use it.
+3. Set `APP_BASE_URL` to the address people open the app at.
+
+Until then nothing is sent. With `APP_ENV=dev` the text, reset links included, goes to the backend log:
+`docker compose logs backend`. Each message sent or failed is listed in the audit log.
 
 ## Tests
 

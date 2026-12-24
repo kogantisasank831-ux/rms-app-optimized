@@ -112,7 +112,7 @@ async def signup(
     )
     await db.commit()
 
-    token, expires_in = create_access_token(user.user_id, "CANDIDATE")
+    token, expires_in = create_access_token(user.user_id, "CANDIDATE", user.password_hash)
     return {
         "access_token": token, "token_type": "bearer", "expires_in": expires_in,
         "user": {"user_id": str(user.user_id), "full_name": full_name, "email": email,

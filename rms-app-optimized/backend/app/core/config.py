@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # rms-app/.env  (config.py -> core -> app -> backend -> rms-app)
@@ -14,6 +16,7 @@ _ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 # Values that appear in this repository, so anyone could sign their own admin token with them.
 _PUBLIC_JWT_SECRETS = {"", "dev-only-change-me", "replace-this-before-production"}
 _LOCAL_ENVS = {"dev", "test"}
+_DEFAULT_COMPANY_NAME = "Your Company Name"
 
 
 class Settings(BaseSettings):
@@ -48,11 +51,24 @@ class Settings(BaseSettings):
     PRODUCT_NAME: str = "Recruitment Hub"
 
     # --- Hiring company, printed on offer letters. Optional lines are omitted when blank. ---
-    COMPANY_NAME: str = "Your Company Name"
+    COMPANY_NAME: str = _DEFAULT_COMPANY_NAME
     COMPANY_ADDRESS: str = ""
     COMPANY_CONTACT: str = ""
     OFFER_SIGNATORY_NAME: str = ""
     OFFER_SIGNATORY_TITLE: str = "Authorised Signatory"
+
+    # --- Email over SMTP (any provider). Nothing is sent until SMTP_HOST and EMAIL_FROM are set. ---
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_SECURITY: Literal["starttls", "ssl", "none"] = "starttls"  # ssl is usually port 465
+    EMAIL_FROM: str = ""  # an address the provider lets you send from
+    EMAIL_REPLY_TO: str = ""
+    EMAIL_TIMEZONE: str = "UTC"  # interview times in emails, e.g. Asia/Kolkata
+    APP_BASE_URL: str = "http://localhost:3000"  # where links in emails point
+    PASSWORD_RESET_MINUTES: int = 60  # how long a reset link works
+    PASSWORD_RESET_MAX_REQUESTS: int = 3  # emails per address per LOGIN_LOCK_MINUTES
 
     # --- Auth / app ---
     JWT_SECRET: str = "dev-only-change-me"
@@ -74,6 +90,29 @@ class Settings(BaseSettings):
     @property
     def is_local(self) -> bool:
         return self.APP_ENV.lower() in _LOCAL_ENVS
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.SMTP_HOST and self.EMAIL_FROM)
+
+    @property
+    def sender_name(self) -> str:
+        """Who emails are from and signed by."""
+        named = self.COMPANY_NAME.strip() not in ("", _DEFAULT_COMPANY_NAME)
+        return f"{self.COMPANY_NAME.strip()} Recruitment" if named else self.PRODUCT_NAME
+
+    @property
+    def app_url(self) -> str:
+        return self.APP_BASE_URL.rstrip("/")
+
+    @field_validator("EMAIL_TIMEZONE")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except Exception as exc:
+            raise ValueError(f"EMAIL_TIMEZONE '{value}' is not a time zone name such as Asia/Kolkata") from exc
+        return value
 
     @property
     def has_public_jwt_secret(self) -> bool:

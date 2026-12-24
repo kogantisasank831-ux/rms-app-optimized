@@ -30,7 +30,7 @@ from app.routers import offers as offers_router
 from app.routers import rrfs as rrfs_router
 from app.routers import skills as skills_router
 from app.routers import users as users_router
-from app.services import dashboard_service
+from app.services import dashboard_service, email_service
 
 API_PREFIX = "/api/v1"
 _log = logging.getLogger("rms.main")
@@ -40,7 +40,12 @@ _log = logging.getLogger("rms.main")
 async def lifespan(_: FastAPI):
     if settings.has_public_jwt_secret:
         _log.warning("JWT_SECRET is a public default: anyone can forge sign-ins. Set it before sharing this app.")
+    if not settings.email_enabled:
+        _log.warning("Email is not set up (SMTP_HOST, EMAIL_FROM): candidates will not be emailed.")
+    elif not settings.is_local and "//localhost" in settings.APP_BASE_URL:
+        _log.warning("APP_BASE_URL is still localhost: links in emails will not work for anyone else.")
     yield
+    await email_service.drain()
     # Shutdown: gracefully close pooled connections so we don't leave idle backends lingering
     # on the shared Postgres server across restarts.
     await engine.dispose()

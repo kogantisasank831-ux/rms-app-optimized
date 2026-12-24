@@ -1,4 +1,4 @@
-import { api } from "../client";
+import { api, tokenStore } from "../client";
 
 export interface AuthUser {
   user_id: string;
@@ -33,5 +33,15 @@ export async function fetchMe(): Promise<AuthUser> {
 }
 
 export async function changePassword(current_password: string, new_password: string): Promise<void> {
-  await api.post("/auth/change-password", { current_password, new_password });
+  const resp = await api.post<Envelope<{ access_token: string }>>("/auth/change-password", { current_password, new_password });
+  // The old token stopped working with the old password; keep this device signed in.
+  tokenStore.set(resp.data.data.access_token);
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await api.post("/auth/forgot-password", { email });
+}
+
+export async function resetPassword(token: string, new_password: string): Promise<void> {
+  await api.post("/auth/reset-password", { token, new_password });
 }

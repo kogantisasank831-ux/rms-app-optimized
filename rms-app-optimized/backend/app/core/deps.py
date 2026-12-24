@@ -1,6 +1,7 @@
 """FastAPI dependencies: DB session, current user (JWT), role guard."""
 from __future__ import annotations
 
+import hmac
 import uuid
 from collections.abc import Awaitable, Callable
 
@@ -9,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AuthError, ForbiddenError
-from app.core.security import decode_token
+from app.core.security import decode_token, password_stamp
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories import user_repo
@@ -37,6 +38,8 @@ async def get_current_user(
     user = await user_repo.get_by_id(db, user_id)
     if user is None or not user.is_active:
         raise AuthError("User not found or inactive", code="RMS-E-4011")
+    if not hmac.compare_digest(str(payload.get("pwd", "")), password_stamp(user.password_hash)):
+        raise AuthError("Your password was changed. Please sign in again.", code="RMS-E-4012")
     return user
 
 
