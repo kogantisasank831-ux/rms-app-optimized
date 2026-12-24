@@ -4,6 +4,7 @@ Responsibilities:
   * generate:      call the jd_creation agent from the requisition facts, persist as a new
                    agent-authored version, audit. Agent failure never blocks the manual path.
   * save_manual:   persist an HM/HR hand-edited JD as a new (non-agent) version.
+  * set_public:    choose the one version candidates see on the careers page, or none.
   * list_versions: read-scoped version history for the RRF detail JD panel.
 
 Row-scope: HM may only touch JDs of RRFs they own; HR/ADMIN unrestricted (role gate is applied
@@ -30,6 +31,7 @@ def _serialize_version(row: RrfJdVersion) -> dict:
         "version_no": row.version_no,
         "jd_markdown": row.jd_markdown,
         "generated_by_agent": row.generated_by_agent,
+        "is_public": row.is_public,
         "created_by": str(row.created_by),
         "created_at": row.created_at,
     }
@@ -106,6 +108,27 @@ async def save_manual(db: AsyncSession, user: User, rrf_id: uuid.UUID, jd_markdo
     )
     await db.commit()
     return version
+
+
+async def set_public(
+    db: AsyncSession, user: User, rrf_id: uuid.UUID, jd_id: uuid.UUID | None
+) -> list[dict]:
+    """Show one version on the careers page (jd_id=None hides them all). Returns all versions."""
+    await _load_writable_rrf(db, user, rrf_id)
+    version_no = None
+    if jd_id is not None:
+        row = await db.get(RrfJdVersion, jd_id)
+        if row is None or row.rrf_id != rrf_id:
+            raise NotFoundError("Job description version not found", code="RMS-E-4041")
+        version_no = row.version_no
+    await jd_repo.set_public(db, rrf_id, jd_id)
+    await audit_service.record(
+        db, entity_type="RRF", entity_id=str(rrf_id),
+        action="JD_PUBLISH" if jd_id is not None else "JD_UNPUBLISH",
+        performed_by=user.user_id, after_state={"version_no": version_no},
+    )
+    await db.commit()
+    return [_serialize_version(r) for r in await jd_repo.list_for_rrf(db, rrf_id)]
 
 
 async def list_versions(db: AsyncSession, user: User, rrf_id: uuid.UUID) -> list[dict]:

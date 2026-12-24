@@ -49,6 +49,7 @@ Legend — Live: ✅ verified against live PG/MinIO/Claude · ⏳ offline-verifi
 | Generate JD | `POST /rrfs/{id}/jd/generate` | HM, HR, ADMIN | jd_creation agent → new version | ✅ |
 | List versions | `GET /rrfs/{id}/jd` | scoped | | ✅ |
 | Save manual JD | `POST /rrfs/{id}/jd` | HM, HR, ADMIN | editable before submit | ✅ |
+| Show on careers page | `PUT /rrfs/{id}/jd/public` | HM, HR, ADMIN | one version at a time; `jd_id: null` hides it; candidates see it while the RRF is APPROVED | ✅ |
 
 ## 6. Candidates (T-204)
 | Feature | Endpoint | Roles | Notes |
