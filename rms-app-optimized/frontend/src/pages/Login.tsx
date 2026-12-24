@@ -62,6 +62,8 @@ export default function Login() {
                 </div>
               </div>
 
+              <p style={{ margin: "-6px 0 16px", textAlign: "right", fontSize: ".85rem" }}><Link to="/forgot-password">Forgot password?</Link></p>
+
               {error && <p className="error-text" style={{ marginTop: 0 }}>{error}</p>}
 
               <button type="submit" className="auth-primary anim" style={{ animationDelay: "500ms" }} disabled={submitting}>

@@ -30,7 +30,7 @@ from app.models.skill import SkillMaster
 from app.models.user import User
 from app.db.session import SessionLocal
 from app.repositories import application_repo, interview_repo, user_repo
-from app.services import audit_service, notification_service
+from app.services import audit_service, candidate_email_service, email_service, notification_service
 
 _ACTIVE_APP_STATUS = "ACTIVE"
 _ROUND_ORDER = {"R1_TECH": 1, "R2_TECH": 2, "MANAGEMENT": 3}
@@ -149,7 +149,9 @@ async def schedule(db: AsyncSession, user: User, payload) -> dict:
             body=f"{notification_service.ROUND_LABEL[payload.round]}, {payload.scheduled_start.isoformat()}",
             link_path=f"/interviews/{interview_id}",
         )
+    mail = await candidate_email_service.interview(db, app, iv, "SCHEDULED")
     await db.commit()
+    email_service.send_soon(mail)
 
     # Auto-advance the pipeline stage to match the scheduled round, so the candidate card moves
     # into the correct Round column immediately. Best-effort: only advances one step from the
@@ -318,11 +320,20 @@ async def patch(db: AsyncSession, user: User, interview_id: uuid.UUID, payload) 
             db, user_id=p.user_id, title=title,
             body=body, link_path=f"/interviews/{result_iv.interview_id}",
         )
+    mail = None
+    app = await application_repo.get_by_id(db, iv.application_id)
+    if app is not None and action == "RESCHEDULE":
+        mail = await candidate_email_service.interview(
+            db, app, new_iv, "RESCHEDULED", previous=(iv.scheduled_start, iv.scheduled_end))
+    elif app is not None and action == "CANCEL" and iv.scheduled_end > datetime.datetime.now(datetime.timezone.utc):
+        mail = await candidate_email_service.interview(db, app, iv, "CANCELLED")
     try:
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
         raise ConflictError("Interview scheduling conflict", code="RMS-E-4091") from exc
+    if mail is not None:
+        email_service.send_soon(mail)
 
     refreshed = await interview_repo.get_by_id(db, result_iv.interview_id)
     return serialize(refreshed)

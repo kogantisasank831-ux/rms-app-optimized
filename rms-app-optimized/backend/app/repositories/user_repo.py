@@ -19,6 +19,12 @@ async def get_by_id(db: AsyncSession, user_id: uuid.UUID) -> User | None:
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
+async def lock_by_id(db: AsyncSession, user_id: uuid.UUID) -> User | None:
+    """Read a user and hold the row until the transaction ends."""
+    stmt = select(User).where(User.user_id == user_id).with_for_update(of=User)
+    return (await db.execute(stmt)).scalar_one_or_none()
+
+
 async def get_role_by_code(db: AsyncSession, role_code: str) -> Role | None:
     stmt = select(Role).where(Role.role_code == role_code)
     return (await db.execute(stmt)).scalar_one_or_none()

@@ -10,6 +10,7 @@ pydantic-settings==2.16.4
 python-jose[cryptography]==3.5.0
 bcrypt==5.1.0
 python-multipart==0.0.37
+tzdata==2026.6              # time zone names for interview emails (slim images have none)
 minio==7.2.20
 urllib3==2.8.1
 certifi==2026.11.20

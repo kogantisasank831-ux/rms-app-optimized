@@ -59,6 +59,11 @@ class RateLimitError(AppError):
     http_status = 429
 
 
+class EmailNotConfiguredError(AppError):
+    code = "RMS-E-5032"
+    http_status = 503
+
+
 class AgentFailure(AppError):
     code = "RMS-E-5021"
     http_status = 502

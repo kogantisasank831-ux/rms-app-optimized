@@ -17,7 +17,10 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError, Transi
 from app.models.offer import Offer
 from app.models.user import User
 from app.repositories import application_repo, offer_repo
-from app.services import audit_service, notification_service, pipeline_service, storage_service
+from app.services import (
+    audit_service, candidate_email_service, email_service, notification_service, pipeline_service,
+    storage_service,
+)
 from app.utils.pdf_render import render_offer_letter
 
 _TEMPLATE_KEY = "templates/offer_template_v1.html"
@@ -274,7 +277,13 @@ async def transition(db: AsyncSession, user: User, offer_id: uuid.UUID, action: 
                 db, user_id=uid, title=f"{_NOTICE[action]} {app.candidate.full_name}",
                 body=f"{offer.offer_code}: {comment}", link_path=f"/offers/{offer_id}",
             )
+    mail = None
+    # A withdrawn draft was never shown to the candidate, so there is nothing to tell them.
+    if app is not None and (action == "RELEASE" or (action == "WITHDRAW" and from_status == "RELEASED")):
+        mail = await candidate_email_service.offer(db, app, offer, action)
     await db.commit()
+    if mail is not None:
+        email_service.send_soon(mail)
     return {"offer_id": str(offer_id), "from_status": from_status, "status": to_status, "action": action}
 
 

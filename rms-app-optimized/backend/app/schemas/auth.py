@@ -16,6 +16,15 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=1, max_length=200)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=2000)
+    new_password: str = Field(min_length=1, max_length=200)
+
+
 class UserPublic(BaseModel):
     user_id: str
     full_name: str

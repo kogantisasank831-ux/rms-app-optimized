@@ -1,6 +1,8 @@
 """Password hashing (bcrypt) + JWT create/verify (HS256, 8h, 60s clock-skew leeway)."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -48,13 +50,47 @@ def validate_new_password(password: str, *, min_length: int = 8) -> None:
         raise ValidationError(f"Password must be at most {_BCRYPT_MAX_BYTES} bytes", code="RMS-E-4001")
 
 
-def create_access_token(subject: str, role: str) -> tuple[str, int]:
-    """Return (jwt, expires_in_seconds). Claims: sub, role, iat, exp."""
+def password_stamp(password_hash: str) -> str:
+    """Changes whenever the password does. Access tokens carry it, so a new password signs out
+    every session opened with the old one."""
+    return hmac.new(settings.JWT_SECRET.encode(), password_hash.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def _reset_key(email: str, password_hash: str) -> str:
+    return f"{settings.JWT_SECRET}:password-reset:{email.lower()}:{password_hash}"
+
+
+def create_reset_token(user_id: str, email: str, password_hash: str) -> str:
+    """Token for a password reset link. The current password hash is part of the signing key, so
+    the link stops working once it has been used, without storing anything."""
+    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.PASSWORD_RESET_MINUTES)
+    return jwt.encode({"sub": str(user_id), "exp": exp}, _reset_key(email, password_hash), algorithm=_ALGO)
+
+
+def reset_token_subject(token: str) -> str | None:
+    """Whose link this claims to be. NOT verified: check it with `reset_token_valid`."""
+    try:
+        return jwt.get_unverified_claims(token).get("sub")
+    except JWTError:
+        return None
+
+
+def reset_token_valid(token: str, email: str, password_hash: str) -> bool:
+    try:
+        jwt.decode(token, _reset_key(email, password_hash), algorithms=[_ALGO])
+    except JWTError:
+        return False
+    return True
+
+
+def create_access_token(subject: str, role: str, password_hash: str) -> tuple[str, int]:
+    """Return (jwt, expires_in_seconds). Claims: sub, role, pwd (see password_stamp), iat, exp."""
     expires_in = settings.JWT_EXPIRE_MINUTES * 60
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(subject),
         "role": role,
+        "pwd": password_stamp(password_hash),
         "iat": now,
         "exp": now + timedelta(seconds=expires_in),
     }
