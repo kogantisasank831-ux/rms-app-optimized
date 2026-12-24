@@ -13,7 +13,11 @@ from app.core.config import settings
 _engine_kwargs: dict = {
     "echo": False,
     "pool_pre_ping": True,  # validate a connection before use (server may have dropped idle ones)
-    "connect_args": {"server_settings": {"search_path": f"{settings.PG_SCHEMA},public"}},
+    "connect_args": {"server_settings": {
+        "search_path": f"{settings.PG_SCHEMA},public",
+        # Safety net: Postgres itself ends a transaction left open and unused for 2 minutes.
+        "idle_in_transaction_session_timeout": "120000",
+    }},
 }
 if settings.APP_ENV == "test":
     # NullPool: fresh connection per use, never reused across event loops (avoids test hangs)

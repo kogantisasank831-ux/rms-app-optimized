@@ -22,6 +22,9 @@ async def health(response: Response, db: AsyncSession = Depends(get_db)) -> dict
         checks["db"] = "ok"
     except Exception as exc:  # noqa: BLE001
         checks["db"] = f"error: {type(exc).__name__}"
+    # Give the connection back before asking MinIO. This runs every few seconds, so with MinIO
+    # hanging, held connections would pile up until the pool is empty and the whole app stops.
+    await db.close()
 
     if settings.MINIO_ENDPOINT and settings.MINIO_BUCKET:
         try:
