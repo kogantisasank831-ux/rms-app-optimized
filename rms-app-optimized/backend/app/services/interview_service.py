@@ -35,6 +35,9 @@ from app.services import audit_service, candidate_email_service, email_service, 
 _ACTIVE_APP_STATUS = "ACTIVE"
 _ROUND_ORDER = {"R1_TECH": 1, "R2_TECH": 2, "MANAGEMENT": 3}
 _ROUND_PREDECESSOR = {"R1_TECH": "SHORTLISTED", "R2_TECH": "INTERVIEW_R1", "MANAGEMENT": "INTERVIEW_R2"}
+_PATCH_NOTICE = {
+    "CANCEL": "was cancelled", "NO_SHOW": "was marked as a no-show", "RESCHEDULE": "was moved",
+}
 _log = logging.getLogger("rms.interview")
 
 
@@ -137,9 +140,13 @@ async def schedule(db: AsyncSession, user: User, payload) -> dict:
         after_state={"application_id": str(app_id), "round": payload.round, "status": "SCHEDULED"},
     )
     for p in payload.panelists:
+        if uuid.UUID(p.user_id) == user.user_id:
+            continue
         await notification_service.notify(
-            db, user_id=p.user_id, title=f"Interview scheduled: {payload.round}",
-            body=f"You are on the panel for an interview on {payload.scheduled_start}",
+            db, user_id=p.user_id,
+            title=f"You are interviewing {app.candidate.full_name}",
+            # The app shows ISO times in the reader's own time zone.
+            body=f"{notification_service.ROUND_LABEL[payload.round]}, {payload.scheduled_start.isoformat()}",
             link_path=f"/interviews/{interview_id}",
         )
     mail = await candidate_email_service.interview(db, app, iv, "SCHEDULED")
@@ -301,10 +308,17 @@ async def patch(db: AsyncSession, user: User, interview_id: uuid.UUID, payload) 
         after_state={"status": iv.status, "comment": payload.comment,
                      "new_interview_id": str(result_iv.interview_id) if action == "RESCHEDULE" else None},
     )
+    app = await application_repo.get_by_id(db, iv.application_id)
+    title = f"Interview with {app.candidate.full_name} {_PATCH_NOTICE[action]}"
+    body = payload.comment
+    if action == "RESCHEDULE":
+        body = f"New time: {payload.scheduled_start.isoformat()}. {body}"
     for p in iv.panelists:
+        if p.user_id == user.user_id:
+            continue
         await notification_service.notify(
-            db, user_id=p.user_id, title=f"Interview {action}: {iv.round}",
-            body=payload.comment, link_path=f"/interviews/{result_iv.interview_id}",
+            db, user_id=p.user_id, title=title,
+            body=body, link_path=f"/interviews/{result_iv.interview_id}",
         )
     mail = None
     app = await application_repo.get_by_id(db, iv.application_id)
@@ -437,8 +451,10 @@ async def submit_feedback(db: AsyncSession, user: User, interview_id: uuid.UUID,
     app = await application_repo.get_by_id(db, iv.application_id)
     if app is not None and app.rrf.created_by != user.user_id:
         await notification_service.notify(
-            db, user_id=app.rrf.created_by, title=f"Interview feedback submitted: {iv.round}",
-            body=f"Recommendation: {payload.recommendation}", link_path=f"/interviews/{interview_id}",
+            db, user_id=app.rrf.created_by,
+            title=f"Feedback is in for {app.candidate.full_name}",
+            body=f"{notification_service.ROUND_LABEL[iv.round]}, recommendation: {payload.recommendation.capitalize()}",
+            link_path=f"/interviews/{interview_id}",
         )
 
     # Serialize BEFORE commit. SQLAlchemy expires all attributes on commit (expire_on_commit),

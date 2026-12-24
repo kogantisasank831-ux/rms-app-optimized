@@ -52,6 +52,7 @@ export interface JdVersion {
   version_no: number;
   jd_markdown: string;
   generated_by_agent: boolean;
+  is_public: boolean;
   created_by: string;
   created_at: string;
 }
@@ -90,6 +91,12 @@ export async function saveJd(rrfId: string, jdMarkdown: string): Promise<JdVersi
   const resp = await api.post<Envelope<JdVersion>>(`/rrfs/${rrfId}/jd`, {
     jd_markdown: jdMarkdown,
   });
+  return resp.data.data;
+}
+
+/** Show one version on the careers page, or none when jdId is null. Returns all versions. */
+export async function setPublicJd(rrfId: string, jdId: string | null): Promise<JdVersion[]> {
+  const resp = await api.put<Envelope<JdVersion[]>>(`/rrfs/${rrfId}/jd/public`, { jd_id: jdId });
   return resp.data.data;
 }
 

@@ -211,6 +211,15 @@ async def generate_letter(db: AsyncSession, user: User, offer_id: uuid.UUID) -> 
     return {"letter_object_key": key, "download_url": url, "template_version": "v1-fixed"}
 
 
+# What a notification says happened, followed by the candidate's name.
+_NOTICE = {
+    "RELEASE": "Offer sent to",
+    "ACCEPT": "Offer accepted by",
+    "DECLINE": "Offer declined by",
+    "WITHDRAW": "Offer withdrawn for",
+}
+
+
 async def _write_history(db, offer_id, from_status, to_status, comment, changed_by) -> None:
     await db.execute(
         text(
@@ -259,11 +268,15 @@ async def transition(db: AsyncSession, user: User, offer_id: uuid.UUID, action: 
         after_state={"status": to_status, "comment": comment},
     )
     app = await application_repo.get_by_id(db, offer.application_id)
-    if app is not None and app.rrf.created_by != user.user_id:
-        await notification_service.notify(
-            db, user_id=app.rrf.created_by, title=f"Offer {offer.offer_code}: {action}",
-            body=comment, link_path=f"/offers/{offer_id}",
-        )
+    if app is not None:
+        recipients = {app.rrf.created_by}
+        if action in ("ACCEPT", "DECLINE"):  # HR acts on the answer: the recruiter and whoever sent it
+            recipients |= {app.rrf.hr_rep_user_id, await offer_repo.released_by(db, offer_id)}
+        for uid in recipients - {None, user.user_id}:
+            await notification_service.notify(
+                db, user_id=uid, title=f"{_NOTICE[action]} {app.candidate.full_name}",
+                body=f"{offer.offer_code}: {comment}", link_path=f"/offers/{offer_id}",
+            )
     mail = None
     # A withdrawn draft was never shown to the candidate, so there is nothing to tell them.
     if app is not None and (action == "RELEASE" or (action == "WITHDRAW" and from_status == "RELEASED")):

@@ -98,10 +98,14 @@ export default function Kanban() {
     () => (rrfsQ.data?.items ?? []).filter((r) => ["APPROVED", "ON_HOLD", "CLOSED"].includes(r.status)),
     [rrfsQ.data?.items],
   );
-  const [rrfId, setRrfId] = useState("");
+  const [searchParams] = useSearchParams();
+  const linkedRrf = searchParams.get("rrf") ?? "";
+  const [rrfId, setRrfId] = useState(linkedRrf);
+  useEffect(() => { if (linkedRrf) setRrfId(linkedRrf); }, [linkedRrf]);
   useEffect(() => {
+    if (!rrfsQ.data) return; // keep a linked requisition until the list can confirm it
     if (!approved.some((item) => item.rrf_id === rrfId)) setRrfId(approved[0]?.rrf_id ?? "");
-  }, [approved, rrfId]);
+  }, [approved, rrfId, rrfsQ.data]);
   const rrf = approved.find((r) => r.rrf_id === rrfId);
   const canAddCandidate = canWrite && rrf?.status === "APPROVED";
 
@@ -109,17 +113,17 @@ export default function Kanban() {
 
   // Deep-link filters: a dashboard tile can arrive with e.g. ?view=table&stage=SCREENING
   // to land pre-filtered on exactly the relevant candidates.
-  const [searchParams] = useSearchParams();
+  // A notification arrives with ?rrf=<id>&q=<candidate name>.
 
   // filters / view state
-  const [q, setQ] = useState("");
-  const [dq, setDq] = useState("");
+  const [q, setQ] = useState(() => searchParams.get("q") ?? "");
+  const [dq, setDq] = useState(q.trim());
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
   const [status, setStatus] = useState(() => searchParams.get("status") ?? "");
   const [stage, setStage] = useState(() => searchParams.get("stage") ?? "");
   const [sort, setSort] = useState(() => searchParams.get("sort") ?? "score");
   // A stage deep-link only makes sense in the flat Table view (the board is one column per stage).
-  const [showFilters, setShowFilters] = useState(() => !!(searchParams.get("stage") || searchParams.get("status")));
+  const [showFilters, setShowFilters] = useState(() => !!(searchParams.get("stage") || searchParams.get("status") || searchParams.get("q")));
   const [showCustomize, setShowCustomize] = useState(false);
   const [view, setView] = useState<"board" | "table">(() =>
     searchParams.get("view") === "table" || searchParams.get("stage") ? "table" : "board");
@@ -130,10 +134,11 @@ export default function Kanban() {
   useEffect(() => {
     const nextStatus = searchParams.get("status") ?? "";
     const nextStage = searchParams.get("stage") ?? "";
+    setQ(searchParams.get("q") ?? "");
     setStatus(nextStatus);
     setStage(nextStage);
     setSort(searchParams.get("sort") ?? "score");
-    setShowFilters(!!(nextStage || nextStatus));
+    setShowFilters(!!(nextStage || nextStatus || searchParams.get("q")));
     setView(searchParams.get("view") === "table" || !!nextStage ? "table" : "board");
   }, [deepLinkKey, searchParams]);
 

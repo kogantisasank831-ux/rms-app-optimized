@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import Markdown from "react-markdown";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { getJob } from "../../api/endpoints/careers";
@@ -92,12 +93,14 @@ export default function JobDetail() {
               <div className="jd-main">
                 <div className="jd-panel">
                   <Section icon={Ic.doc} title="Job description">
-                    {job.description
+                    {job.jd_markdown
+                      ? <div className="jd-text"><Markdown disallowedElements={["img"]}>{job.jd_markdown}</Markdown></div>
+                      : job.description
                       ? <p className="blurb" style={{ whiteSpace: "pre-wrap", fontSize: ".9rem", lineHeight: 1.6 }}>{job.description}</p>
                       : <p className="blurb">No description provided.</p>}
                   </Section>
 
-                  {job.responsibilities.length > 0 && (
+                  {!job.jd_markdown && job.responsibilities.length > 0 && (
                     <Section icon={Ic.spark} title="What you'll do">
                       <ul style={{ margin: 0, paddingLeft: 18, fontSize: ".9rem", lineHeight: 1.7, color: "var(--ink-soft)" }}>
                         {job.responsibilities.map((r, i) => <li key={i}>{r}</li>)}

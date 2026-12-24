@@ -54,7 +54,7 @@ erDiagram
 ### RRF aggregate
 - **rrf**(rrf_id UUID PK, rrf_code UQ `RRF-YYYY-NNNN` (internal), job_code UQ `JOB-YYYY-NNNN` (**public** — shown on the careers portal; `rrf_code` is never exposed to candidates/public), position_title, positions_count, assignment_location, base_location, justification, project_name, project_type, needed_by_date, salary_range, wfh_allowed, shift_hours, reporting_to, scope_of_work, responsibilities, education_qualification, min_experience_years, bu_id FK, status rrf_status, created_by FK, hr_rep_user_id FK, approved_by FK, approved_at, held_from_status, positions_filled, timestamps).
 - **rrf_skills**(rrf_id FK, skill_id FK, req_type skill_req_type, priority 1..5, PK(rrf_id,skill_id)).
-- **rrf_jd_versions**(jd_id PK, rrf_id FK, version_no, jd_markdown, generated_by_agent, created_by, created_at, UQ(rrf_id,version_no)).
+- **rrf_jd_versions**(jd_id PK, rrf_id FK, version_no, jd_markdown, generated_by_agent, is_public (at most one per rrf), created_by, created_at, UQ(rrf_id,version_no)).
 - **rrf_status_history**(history_id PK, rrf_id FK, from_status, to_status, comment `CHECK trim>0`, changed_by, changed_at) — append-only.
 
 ### Candidate / application aggregate

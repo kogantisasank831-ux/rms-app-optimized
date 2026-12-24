@@ -23,7 +23,7 @@ from app.models.interview import Interview
 from app.models.offer import Offer
 from app.models.rrf import RRF
 from app.models.user import Role, User
-from app.repositories import application_repo, candidate_repo, offer_repo, user_repo
+from app.repositories import application_repo, candidate_repo, jd_repo, offer_repo, user_repo
 from app.services import (
     audit_service,
     avatar_service,
@@ -143,7 +143,7 @@ def _job(rrf: RRF) -> dict:
     }
 
 
-def _job_detail(rrf: RRF) -> dict:
+def _job_detail(rrf: RRF, jd_markdown: str | None) -> dict:
     """Full public job page: the card fields plus skills (split essential/desired),
     the job description, responsibilities and eligibility."""
     essential = sorted({s.skill.skill_name for s in rrf.skills if s.req_type == "ESSENTIAL"}) if rrf.skills else []
@@ -156,9 +156,10 @@ def _job_detail(rrf: RRF) -> dict:
         "base_location": rrf.base_location,
         "shift_hours": rrf.shift_hours,
         "education_qualification": rrf.education_qualification,
-        # Public JD description is the AI-generated / editable scope of work only.
-        # Never fall back to `justification` — that is HR's internal business reason
-        # for the requisition and must not be shown on the public careers portal.
+        # The JD version staff chose to publish. Other versions are drafts and stay internal.
+        "jd_markdown": jd_markdown,
+        # Shown when no JD version is published. Never fall back to `justification` — that is HR's
+        # internal business reason for the requisition and must not be shown on the careers portal.
         "description": (rrf.scope_of_work or "").strip() or None,
         "responsibilities": responsibilities,
         "essential_skills": essential,   # required
@@ -180,7 +181,7 @@ async def get_job(db: AsyncSession, job_code: str) -> dict:
     ).unique().scalar_one_or_none()
     if rrf is None:
         raise NotFoundError("This role is not open, or the link is no longer valid.", code="RMS-E-4041")
-    return _job_detail(rrf)
+    return _job_detail(rrf, await jd_repo.get_public_markdown(db, rrf.rrf_id))
 
 
 # --------------------------------------------------------------------------- apply

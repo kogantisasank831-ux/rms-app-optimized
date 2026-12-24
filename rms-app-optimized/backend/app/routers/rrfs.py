@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_db, require_roles
 from app.models.user import User
-from app.schemas.jd import JdManualSave
+from app.schemas.jd import JdManualSave, JdPublicUpdate
 from app.schemas.rrf import RrfCreate, RrfUpdate, TransitionRequest
 from app.services import jd_service, rrf_service
 
@@ -116,6 +116,18 @@ async def save_jd(
 ) -> dict:
     """Persist an HM/HR hand-edited JD as a new (non-agent) version — editable before submit."""
     data = await jd_service.save_manual(db, user, rrf_id, payload.jd_markdown)
+    return {"success": True, "data": data}
+
+
+@router.put("/{rrf_id}/jd/public")
+async def set_public_jd(
+    rrf_id: uuid.UUID,
+    payload: JdPublicUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(*_JD_WRITE_ROLES)),
+) -> dict:
+    """Choose the JD version shown on the public careers page while the RRF is APPROVED."""
+    data = await jd_service.set_public(db, user, rrf_id, payload.jd_id)
     return {"success": True, "data": data}
 
 

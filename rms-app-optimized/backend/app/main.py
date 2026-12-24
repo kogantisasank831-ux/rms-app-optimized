@@ -26,6 +26,7 @@ from app.routers import files as files_router
 from app.routers import health as health_router
 from app.routers import dashboard as dashboard_router
 from app.routers import interviews as interviews_router
+from app.routers import notifications as notifications_router
 from app.routers import offers as offers_router
 from app.routers import rrfs as rrfs_router
 from app.routers import skills as skills_router
@@ -72,9 +73,10 @@ def create_app() -> FastAPI:
         request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = request_id
         response = await call_next(request)
-        # Any successful write may change a dashboard number; login is the only write that cannot.
+        # Any successful write may change a dashboard number; only sign-in and notifications cannot.
         if (request.method not in ("GET", "HEAD", "OPTIONS") and response.status_code < 400
-                and not request.url.path.endswith("/auth/login")):
+                and not request.url.path.endswith("/auth/login")
+                and not request.url.path.startswith(f"{API_PREFIX}/notifications")):
             dashboard_service.invalidate()
         response.headers["X-Request-ID"] = request_id
         return response
@@ -143,6 +145,7 @@ def create_app() -> FastAPI:
     app.include_router(offers_router.router, prefix=API_PREFIX)
     app.include_router(dashboard_router.router, prefix=API_PREFIX)
     app.include_router(agents_router.router, prefix=API_PREFIX)
+    app.include_router(notifications_router.router, prefix=API_PREFIX)
     app.include_router(users_router.router, prefix=API_PREFIX)
     app.include_router(careers_router.router, prefix=API_PREFIX)
 
