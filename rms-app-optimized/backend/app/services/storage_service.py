@@ -6,9 +6,12 @@ presigned GET urls. All blocking MinIO calls are offloaded from the event loop.
 from __future__ import annotations
 
 import io
+import os
 import time
 from datetime import timedelta
 
+import certifi
+import urllib3
 from fastapi.concurrency import run_in_threadpool
 from minio import Minio
 from minio.error import S3Error
@@ -31,6 +34,11 @@ _URL_REUSE_SECONDS = 300.0
 _URL_CACHE_MAX = 5000
 _url_cache: dict[str, tuple[float, str]] = {}
 
+# The library default waits 5 minutes per attempt, during which the request keeps its database
+# connection. Fail within seconds instead.
+_TIMEOUT = urllib3.Timeout(connect=3, read=15)
+_RETRY = urllib3.Retry(total=1, backoff_factor=0.2)
+
 _client: Minio | None = None
 _link_client: Minio | None = None
 
@@ -45,6 +53,10 @@ def get_client() -> Minio:
             access_key=settings.MINIO_ACCESS_KEY,
             secret_key=settings.MINIO_SECRET_KEY,
             secure=settings.MINIO_SECURE,
+            http_client=urllib3.PoolManager(
+                maxsize=10, timeout=_TIMEOUT, retries=_RETRY,
+                cert_reqs="CERT_REQUIRED", ca_certs=os.environ.get("SSL_CERT_FILE") or certifi.where(),
+            ),
         )
     return _client
 
@@ -86,6 +98,8 @@ async def put_object(object_key: str, data: bytes, content_type: str,
         )
     except S3Error as exc:
         raise StorageError(f"Upload failed: {exc.code}") from exc
+    except urllib3.exceptions.HTTPError as exc:
+        raise StorageError("File storage is not reachable. Please try again.") from exc
     _url_cache.pop(object_key, None)
     return object_key
 
@@ -106,6 +120,8 @@ async def get_object(object_key: str) -> bytes:
         return await run_in_threadpool(_read)
     except S3Error as exc:
         raise StorageError(f"Read failed: {exc.code}") from exc
+    except urllib3.exceptions.HTTPError as exc:
+        raise StorageError("File storage is not reachable. Please try again.") from exc
 
 
 async def object_exists(object_key: str) -> bool:
@@ -117,6 +133,8 @@ async def object_exists(object_key: str) -> bool:
         if exc.code in ("NoSuchKey", "NoSuchObject", "NotFound"):
             return False
         raise StorageError(f"Stat failed: {exc.code}") from exc
+    except urllib3.exceptions.HTTPError as exc:
+        raise StorageError("File storage is not reachable. Please try again.") from exc
 
 
 async def presigned_get_url(object_key: str, *, ensure_exists: bool = True) -> str:
@@ -137,6 +155,8 @@ async def presigned_get_url(object_key: str, *, ensure_exists: bool = True) -> s
         )
     except S3Error as exc:
         raise StorageError(f"Presign failed: {exc.code}") from exc
+    except urllib3.exceptions.HTTPError as exc:
+        raise StorageError("File storage is not reachable. Please try again.") from exc
     if len(_url_cache) >= _URL_CACHE_MAX:
         _url_cache.clear()
     _url_cache[object_key] = (now + _URL_REUSE_SECONDS, url)
