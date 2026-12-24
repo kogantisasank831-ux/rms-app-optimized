@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 
-import { type Application, offerEligibleQuery } from "../../api/endpoints/applications";
+import { type Application, getApplication, offerEligibleQuery } from "../../api/endpoints/applications";
 import {
   createOffer, generateLetter, getOffer, listOffers, type Offer,
   type OfferSummary, transitionOffer, updateOffer,
@@ -36,6 +37,15 @@ export default function OffersPage() {
   const offerByApp = new Map((offersQ.data ?? []).map((o) => [o.application_id, o]));
   const [active, setActive] = useState<{ app: Application; summary?: OfferSummary } | null>(null);
 
+  // /offers/:offerId (from a notification) opens that offer directly, even if it is not in the list.
+  const { offerId } = useParams();
+  const navigate = useNavigate();
+  const linkedQ = useQuery({
+    queryKey: ["apps", "by-offer", offerId],
+    enabled: !!offerId,
+    queryFn: async () => getApplication((await getOffer(offerId!)).application_id),
+  });
+
   const [pick, setPick] = useState("");
   const showLoader = useDelayedFlag(appsQ.isLoading);
   const openByAppId = (appId: string) => {
@@ -63,6 +73,7 @@ export default function OffersPage() {
           </select>
         </div>
       </div>
+      {offerId && linkedQ.isError && <div className="card card-pad error-text" style={{ marginBottom: 16 }}>Couldn't open that offer.</div>}
       <div className="card" style={{ overflow: "hidden" }}>
         {appsQ.isLoading ? (showLoader ? <NeuralLoader label="Loading Offers" /> : null)
           : rows.length === 0 ? <div className="card-pad muted">No candidates are ready for an offer yet. Shortlist or interview a candidate in the pipeline first.</div>
@@ -91,6 +102,7 @@ export default function OffersPage() {
             )}
       </div>
       {active && <OfferWorkspace app={active.app} existingId={active.summary?.offer_id} onClose={() => { setActive(null); setPick(""); }} />}
+      {offerId && linkedQ.data && <OfferWorkspace key={offerId} app={linkedQ.data} existingId={offerId} onClose={() => navigate("/offers", { replace: true })} />}
     </div>
   );
 }

@@ -174,6 +174,17 @@ _ACTION_ROLES = {
 
 
 # --------------------------------------------------------------------------- helpers
+# What a notification says happened to the candidate.
+_STAGE_LABEL = {
+    "SCREENING": "Screening", "SHORTLISTED": "Shortlisted", "INTERVIEW_R1": "Round 1",
+    "INTERVIEW_R2": "Round 2", "INTERVIEW_MGMT": "Management round", "OFFER": "Offer",
+}
+_NOTICE = {
+    "MARK_JOINED": "has joined", "REJECT": "was rejected", "HOLD": "was put on hold",
+    "RESUME": "was resumed", "WITHDRAW": "was withdrawn",
+}
+
+
 async def _write_history(db, app_id, from_stage, to_stage, action, comment, acted_by) -> int:
     row = await db.execute(
         text(
@@ -548,9 +559,10 @@ async def transition(
     )
     # notify candidate's RRF owner (HM) on meaningful transitions
     if app.rrf.created_by != user.user_id:
+        what = _NOTICE.get(action) or f"moved to {_STAGE_LABEL.get(to_stage, to_stage)}"
         await notification_service.notify(
             db, user_id=app.rrf.created_by,
-            title=f"Application {app.candidate.full_name}: {action}",
+            title=f"{app.candidate.full_name} {what}",
             body=comment, link_path=f"/applications/{application_id}",
         )
 

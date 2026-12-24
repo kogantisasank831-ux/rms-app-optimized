@@ -23,6 +23,7 @@ const Signup = lazy(() => import("../pages/careers/Signup"));
 const InterviewDetail = lazy(() => import("../pages/interviews/InterviewDetail"));
 const MyInterviews = lazy(() => import("../pages/interviews/MyInterviews"));
 const OffersPage = lazy(() => import("../pages/offers/Detail"));
+const ApplicationLink = lazy(() => import("../pages/pipeline/ApplicationLink"));
 const Kanban = lazy(() => import("../pages/pipeline/Kanban"));
 const RrfCreate = lazy(() => import("../pages/rrf/Create"));
 const RrfDetail = lazy(() => import("../pages/rrf/Detail"));
@@ -57,9 +58,11 @@ export function AppRoutes() {
           <Route path="/candidates/new" element={staffPage(<CandidateUpload />, HIRING_ROLES)} />
           <Route path="/candidates/:candidateId" element={staffPage(<CandidateDetail />, HIRING_ROLES)} />
           <Route path="/pipeline" element={staffPage(<Kanban />, HIRING_ROLES)} />
+          <Route path="/applications/:applicationId" element={staffPage(<ApplicationLink />, HIRING_ROLES)} />
           <Route path="/interviews" element={staffPage(<MyInterviews />)} />
           <Route path="/interviews/:interviewId" element={staffPage(<InterviewDetail />)} />
           <Route path="/offers" element={staffPage(<OffersPage />, HIRING_ROLES)} />
+          <Route path="/offers/:offerId" element={staffPage(<OffersPage />, HIRING_ROLES)} />
           <Route path="/admin/users" element={staffPage(<Users />, ["ADMIN"])} />
           <Route path="/admin/skills" element={staffPage(<SkillImport />, ADMIN_HR_ROLES)} />
           <Route path="/admin/audit" element={staffPage(<AuditLog />, ADMIN_HR_ROLES)} />

@@ -10,6 +10,7 @@ import { MAKER_NAME, PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand";
 import { useObjectUrl } from "../hooks/useObjectUrl";
 import { Avatar } from "./Avatar";
 import { BrandLoader } from "./BrandLoader";
+import { NotificationBell } from "./NotificationBell";
 
 interface NavItem {
   to: string;
@@ -229,9 +230,7 @@ function Topbar() {
         <div className="app-tright">
           <BackgroundActivity />
           <span className="badge">{user?.role}</span>
-          <button className="iconbtn" title="Notifications are not available yet" disabled aria-label="Notifications are not available yet">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 21h4" /></svg>
-          </button>
+          <NotificationBell />
           <button className="iconbtn" onClick={logout} title="Log out">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M16 17l5-5-5-5M21 12H9M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7" /></svg>
           </button>
@@ -244,8 +243,9 @@ function Topbar() {
 function BackgroundActivity() {
   // Mutations (agent runs, transitions, saves) get an explicit label;
   // background query refetches show a lighter "Syncing" state.
-  const mutating = useIsMutating();
-  const fetching = useIsFetching();
+  // The bell checks for news every few seconds; that is not the user's activity.
+  const mutating = useIsMutating({ predicate: (m) => m.options.mutationKey?.[0] !== "notifications" });
+  const fetching = useIsFetching({ predicate: (q) => q.queryKey[0] !== "notifications" });
   if (mutating > 0) {
     return <span className="bg-activity"><span className="spin" />Working…</span>;
   }

@@ -262,6 +262,20 @@ RRF_GUARD: dict[str, dict] = {
 }
 
 
+# What a notification says happened to the requisition.
+_NOTICE = {
+    "SUBMIT": "is waiting for your approval",
+    "APPROVE": "was approved",
+    "REJECT": "was rejected",
+    "REQUEST_CANCEL": "has a cancellation request for you to review",
+    "CONFIRM_CANCEL": "was cancelled",
+    "DECLINE_CANCEL": "stays open: the cancellation was declined",
+    "HOLD": "was put on hold",
+    "RESUME": "was resumed",
+    "CANCEL": "was cancelled",
+}
+
+
 async def _write_history(db, rrf_id, from_status, to_status, comment, changed_by) -> int:
     row = await db.execute(
         text(
@@ -412,7 +426,7 @@ async def transition(db: AsyncSession, user: User, rrf_id: uuid.UUID, action: st
     for uid in await _resolve_recipients(db, rrf, rule["notify"]):
         if uid != str(user.user_id):
             await notification_service.notify(
-                db, user_id=uid, title=f"RRF {rrf.rrf_code}: {action}",
+                db, user_id=uid, title=f"Requisition {rrf.rrf_code} {_NOTICE[action]}",
                 body=comment, link_path=f"/rrfs/{rrf_id}",
             )
 
