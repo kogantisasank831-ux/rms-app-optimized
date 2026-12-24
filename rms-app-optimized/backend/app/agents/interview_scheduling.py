@@ -45,6 +45,6 @@ async def run(
         entity_type="APPLICATION",
         entity_id=str(application_id),
         schema_model=SchedulingOutput,
-        max_tokens=1500,
+        max_tokens=2500,
         triggered_by=triggered_by,
     )

@@ -83,7 +83,7 @@ export default function Signup() {
               <div className="anim" style={{ marginBottom: 12 }}>
                 <label>Password</label>
                 <div className="auth-field"><Icon path={Ic.lock} size={16} />
-                  <input type={show ? "text" : "password"} value={password} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" required />
+                  <input type={show ? "text" : "password"} value={password} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} minLength={8} placeholder="At least 8 characters" required />
                   <button type="button" className="toggle" onClick={() => setShow(!show)}><Icon path={show ? Ic.eyeOff : Ic.eye} size={16} /></button></div>
               </div>
               <div className="anim" style={{ marginBottom: 14 }}>

@@ -72,7 +72,7 @@ export default function InterviewDetail() {
                     <Row label="Experience" value={iv.candidate.total_experience_years != null ? `${iv.candidate.total_experience_years} yrs` : "—"} />
                     {iv.candidate.current_company && <Row label="Current company" value={iv.candidate.current_company} />}
                     {iv.ai_screen_score != null && <Row label="AI screen score" value={`${Math.round(iv.ai_screen_score)}/100`} />}
-                    <Row label="Link to candidate" value={<Link to={`/candidates/${iv.candidate.candidate_id}`} className="linkbtn">Open profile →</Link>} />
+                    {user?.role !== "INTERVIEWER" && <Row label="Link to candidate" value={<Link to={`/candidates/${iv.candidate.candidate_id}`} className="linkbtn">Open profile →</Link>} />}
                   </dl>
                 </div>
                 <div className="card card-pad">

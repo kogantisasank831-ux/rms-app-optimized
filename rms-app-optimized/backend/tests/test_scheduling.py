@@ -13,6 +13,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import at, day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -64,7 +65,7 @@ async def _setup() -> dict:
             "position_title": "Sched Test", "positions_count": 2,
             "assignment_location": "Offshore (India)", "justification": "sched tests",
             "project_name": "Smart Load", "project_type": "T_AND_M",
-            "needed_by_date": "2026-10-01", "min_experience_years": 3, "bu_id": BU_ID,
+            "needed_by_date": day(90), "min_experience_years": 3, "bu_id": BU_ID,
             "skills": [{"skill_id": sid, "req_type": "ESSENTIAL", "priority": 5}],
         })).json()["data"]["rrf_id"]
         await c.post(f"/api/v1/rrfs/{rid}/transition", headers=_h(hm), json={"action": "SUBMIT", "comment": "go"})
@@ -86,7 +87,7 @@ async def test_suggest_slots_returns_verified_proposals() -> None:
     async with _client() as c:
         body = {
             "application_id": CTX["aid"], "round": "R1_TECH",
-            "candidate_windows": [{"start": "2026-08-03T09:00:00Z", "end": "2026-08-03T13:00:00Z"}],
+            "candidate_windows": [{"start": at(30, "09:00"), "end": at(30, "13:00")}],
             "panelist_ids": [IV_UID],
         }
         r = await c.post("/api/v1/interviews/suggest-slots", json=body, headers=_h(CTX["hr"]))
@@ -101,7 +102,7 @@ async def test_suggest_slots_returns_verified_proposals() -> None:
 async def test_suggest_slots_forbidden_for_interviewer() -> None:
     async with _client() as c:
         body = {"application_id": CTX["aid"], "round": "R1_TECH",
-                "candidate_windows": [{"start": "2026-08-03T09:00:00Z", "end": "2026-08-03T13:00:00Z"}],
+                "candidate_windows": [{"start": at(30, "09:00"), "end": at(30, "13:00")}],
                 "panelist_ids": [IV_UID]}
         r = await c.post("/api/v1/interviews/suggest-slots", json=body, headers=_h(CTX["iv"]))
         assert r.status_code == 403

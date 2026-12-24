@@ -78,6 +78,6 @@ async def generate_jd(
         entity_type="RRF",
         entity_id=rrf_id,
         schema_model=JdCreationOutput,
-        max_tokens=2000,
+        max_tokens=4000,
         triggered_by=triggered_by,
     )

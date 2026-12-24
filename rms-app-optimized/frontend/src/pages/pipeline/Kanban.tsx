@@ -13,6 +13,7 @@ import type { ApiError, Paged } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import { CommentModal } from "../../components/CommentModal";
 import { NeuralLoader, useDelayedFlag } from "../../components/NeuralLoader";
+import { useDebounced } from "../../hooks/useDebounced";
 import { type FeedbackNextMove, QuickFeedbackModal } from "../../components/QuickFeedbackModal";
 import { ScheduleInterviewModal } from "../../components/ScheduleInterviewModal";
 import { ScreeningAssessment } from "../../components/ScreeningAssessment";
@@ -893,7 +894,13 @@ function TableView({ rrfId, filters, setPageSize, actions }: { rrfId: string; fi
 
 /* ---------- Add candidate ---------- */
 function AddCandidate({ rrfId, onClose, onDone }: { rrfId: string; onClose: () => void; onDone: () => void }) {
-  const candQ = useQuery({ queryKey: ["candidates"], queryFn: () => listCandidates({ limit: 100 }) });
+  const [search, setSearch] = useState("");
+  const term = useDebounced(search.trim());
+  const candQ = useQuery({
+    queryKey: ["candidates", "picker", term],
+    queryFn: () => listCandidates({ q: term || undefined, limit: 50 }),
+    placeholderData: keepPreviousData,
+  });
   const options = candQ.data?.items ?? [];
   const [cid, setCid] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -906,7 +913,9 @@ function AddCandidate({ rrfId, onClose, onDone }: { rrfId: string; onClose: () =
     <div className="modal-overlay" onMouseDown={onClose}>
       <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
         <h3>Add candidate to requisition</h3>
-        <label>Candidate</label>
+        <label>Search</label>
+        <input value={search} autoFocus placeholder="Name, email or company…" onChange={(e) => { setSearch(e.target.value); setCid(""); }} />
+        <label style={{ marginTop: 12 }}>Candidate</label>
         <select value={cid} onChange={(e) => setCid(e.target.value)}>
           <option value="">Select…</option>
           {options.map((c) => <option key={c.candidate_id} value={c.candidate_id}>{c.full_name} · {c.email}</option>)}

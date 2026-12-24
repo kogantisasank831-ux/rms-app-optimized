@@ -54,6 +54,11 @@ class TransitionError(AppError):
     http_status = 422
 
 
+class RateLimitError(AppError):
+    code = "RMS-E-4291"
+    http_status = 429
+
+
 class AgentFailure(AppError):
     code = "RMS-E-5021"
     http_status = 502

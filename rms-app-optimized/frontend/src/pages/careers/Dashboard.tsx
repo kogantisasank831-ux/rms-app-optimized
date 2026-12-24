@@ -303,7 +303,7 @@ export default function Dashboard() {
         </main>
 
         <footer className="footer">
-          <div>© 2026 {PRODUCT_NAME}</div>
+          <div>© {new Date().getFullYear()} {PRODUCT_NAME}</div>
           <div>Privacy · Accessibility · Candidate support</div>
         </footer>
       </div>
@@ -375,6 +375,7 @@ function ApplicationCard({ a }: { a: PortalApplication }) {
               <div style={{ fontSize: ".8rem", color: "var(--ink-soft)", marginTop: 2 }}>
                 {fmtDT(iv.scheduled_start)} · {iv.mode === "IN_PERSON" ? (iv.location || "In person") : iv.mode === "TELEPHONIC" ? "Phone" : "Video call"}
               </div>
+              {iv.mode === "VIDEO" && !iv.join_link && <div style={{ fontSize: ".8rem", color: "var(--ink-soft)", marginTop: 2 }}>The recruiter will send you the joining link.</div>}
             </div>
             {iv.join_link && (
               <a className="apply" href={iv.join_link} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
@@ -391,11 +392,16 @@ function ApplicationCard({ a }: { a: PortalApplication }) {
           <div className="rowline">
             <div>
               <b style={{ fontSize: ".9rem", color: a.offer.status === "DECLINED" ? "var(--ink-soft)" : "var(--pos)" }}>
-                {a.offer.status === "ACCEPTED" ? "Offer accepted 🎉" : a.offer.status === "DECLINED" ? "Offer declined" : "You've received an offer!"}
+                {a.offer.status === "ACCEPTED" ? "Offer accepted 🎉" : a.offer.status === "DECLINED" ? "Offer declined" : a.offer.expired ? "This offer has expired" : "You've received an offer!"}
               </b>
               <div style={{ fontSize: ".8rem", color: "var(--ink-soft)", marginTop: 2 }}>
                 {a.offer.designation} · {a.offer.ctc_annual} · joining {a.offer.joining_date ?? "TBD"} · {a.offer.work_location}
               </div>
+              {a.offer.status === "RELEASED" && a.offer.valid_until && (
+                <div style={{ fontSize: ".8rem", color: "var(--ink-soft)", marginTop: 2 }}>
+                  {a.offer.expired ? "It was open until" : "Please respond by"} {a.offer.valid_until}.{a.offer.expired && " Contact the recruitment team if you are still interested."}
+                </div>
+              )}
             </div>
             {a.offer.letter_url && (
               <a className="offer-letter-btn" href={a.offer.letter_url} target="_blank" rel="noreferrer"
@@ -405,7 +411,7 @@ function ApplicationCard({ a }: { a: PortalApplication }) {
             )}
           </div>
 
-          {a.offer.status === "RELEASED" && (
+          {a.offer.status === "RELEASED" && !a.offer.expired && (
             <>
               <textarea
                 value={reason}

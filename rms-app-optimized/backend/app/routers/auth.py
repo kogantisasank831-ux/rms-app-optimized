@@ -6,18 +6,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, LoginResponse, MeResponse
-from app.services import avatar_service
+from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, MeResponse
+from app.services import auth_service, avatar_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/login", response_model=LoginResponse)
 async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> dict:
-    from app.services import auth_service
-
     data = await auth_service.login(db, payload.email, payload.password)
     return {"success": True, "data": data}
+
+
+@router.post("/change-password")
+async def change_password(
+    payload: ChangePasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    current: User = Depends(get_current_user),
+) -> dict:
+    await auth_service.change_password(db, current, payload.current_password, payload.new_password)
+    return {"success": True, "data": {"changed": True}}
 
 
 @router.get("/me", response_model=MeResponse)

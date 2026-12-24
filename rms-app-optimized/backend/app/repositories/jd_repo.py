@@ -6,11 +6,13 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.session import lock_sequence
 from app.models.jd_version import RrfJdVersion
 
 
 async def next_version_no(db: AsyncSession, rrf_id: uuid.UUID) -> int:
     """1-based, monotonic per RRF (matches UNIQUE (rrf_id, version_no))."""
+    await lock_sequence(db, f"jd:{rrf_id}")
     current = (
         await db.execute(
             select(func.coalesce(func.max(RrfJdVersion.version_no), 0)).where(

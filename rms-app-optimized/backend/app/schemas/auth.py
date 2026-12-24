@@ -7,8 +7,13 @@ from pydantic import BaseModel, Field
 class LoginRequest(BaseModel):
     # plain str (not EmailStr): login must not reject on email deliverability, and demo
     # accounts use the reserved .local domain. Lookup is case-insensitive in the repo.
-    email: str = Field(min_length=3)
-    password: str = Field(min_length=1)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=1, max_length=200)
 
 
 class UserPublic(BaseModel):

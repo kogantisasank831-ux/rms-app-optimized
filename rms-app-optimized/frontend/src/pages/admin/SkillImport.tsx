@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { createSkill, importSkills, listSkills, type Skill, updateSkill } from "../../api/endpoints/skills";
 import { NeuralLoader, useDelayedFlag } from "../../components/NeuralLoader";
+import { useDebounced } from "../../hooks/useDebounced";
 
 export default function SkillImport() {
   const qc = useQueryClient();
@@ -11,7 +12,8 @@ export default function SkillImport() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Skill | "new" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const skillsQ = useQuery({ queryKey: ["skills", "admin", q], queryFn: () => listSkills({ q, limit: 100 }) });
+  const term = useDebounced(q.trim());
+  const skillsQ = useQuery({ queryKey: ["skills", "admin", term], queryFn: () => listSkills({ q: term, limit: 100 }), placeholderData: keepPreviousData });
   const items = skillsQ.data?.items ?? [];
   const showLoader = useDelayedFlag(skillsQ.isLoading);
 

@@ -2,6 +2,7 @@ import { useIsFetching, useIsMutating, useMutation, useQueryClient } from "@tans
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 
+import { changePassword } from "../api/endpoints/auth";
 import { getInsights, getMetrics } from "../api/endpoints/dashboard";
 import { uploadMyPhoto } from "../api/endpoints/users";
 import { useAuth } from "../auth/AuthContext";
@@ -108,7 +109,7 @@ export function AppShell() {
             );
           })}
         </nav>
-        <button className="aside-user" onClick={() => setEditingPhoto(true)} title="Edit your profile photo">
+        <button className="aside-user" onClick={() => setEditingPhoto(true)} title="Your photo and password">
           <Avatar name={user.full_name} src={user.photo_icon_url} className="av" size={34} />
           <div className="txt"><div className="nm">{user.full_name}</div><div className="rl">{roleLabel(user.role)}</div></div>
         </button>
@@ -152,8 +153,8 @@ function ProfilePhotoModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-overlay" onMouseDown={onClose}>
       <div className="modal" onMouseDown={(e) => e.stopPropagation()} style={{ maxWidth: 380 }}>
-        <h3>Your profile photo</h3>
-        <div className="sub" style={{ marginBottom: 16 }}>Shown as your avatar across the app. JPEG, PNG or WebP.</div>
+        <h3>Your profile</h3>
+        <div className="sub" style={{ marginBottom: 16 }}>Your photo is shown as your avatar across the app. JPEG, PNG or WebP.</div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
           <Avatar name={user?.full_name ?? "U"} src={preview ?? user?.photo_url ?? user?.photo_icon_url} size={112} radius={20} />
           <button className="btn-ghost" onClick={() => fileRef.current?.click()}>{file ? "Choose a different photo" : "Choose a photo"}</button>
@@ -165,7 +166,41 @@ function ProfilePhotoModal({ onClose }: { onClose: () => void }) {
           <button className="btn-ghost" onClick={onClose}>Cancel</button>
           <button disabled={!file || m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Saving…" : "Save photo"}</button>
         </div>
+        <ChangePassword />
       </div>
+    </div>
+  );
+}
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const m = useMutation({
+    mutationFn: () => changePassword(current, next),
+    onSuccess: () => { setCurrent(""); setNext(""); setOpen(false); },
+  });
+
+  return (
+    <div style={{ borderTop: "1px solid var(--line)", marginTop: 18, paddingTop: 14 }}>
+      {!open ? (
+        <div className="spread">
+          <button className="btn-ghost btn-sm" onClick={() => { m.reset(); setOpen(true); }}>Change password</button>
+          {m.isSuccess && <span style={{ color: "var(--pos)", fontSize: ".82rem" }}>Password changed.</span>}
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+          <label htmlFor="pw-current">Current password</label>
+          <input id="pw-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+          <label htmlFor="pw-new" style={{ marginTop: 10 }}>New password</label>
+          <input id="pw-new" type="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" value={next} onChange={(e) => setNext(e.target.value)} required />
+          {m.isError && <p className="error-text">{(m.error as { message?: string }).message ?? "Could not change your password."}</p>}
+          <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+            <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+            <button type="submit" disabled={m.isPending}>{m.isPending ? "Saving…" : "Change password"}</button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

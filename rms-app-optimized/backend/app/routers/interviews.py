@@ -36,10 +36,11 @@ async def schedule_interview(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(*_SCHEDULE_ROLES)),
 ) -> dict:
+    user_id = user.user_id  # scheduling may roll back internally, which expires `user`
     data = await interview_service.schedule(db, user, payload)
     # Pre-generate the AI question set in the background so it's ready by the time the panel
     # opens the interview. Detached like the feedback summary — never blocks the response.
-    _spawn_questions(uuid.UUID(data["interview_id"]), user.user_id)
+    _spawn_questions(uuid.UUID(data["interview_id"]), user_id)
     return {"success": True, "data": data}
 
 

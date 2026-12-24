@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import type { ApiError } from "../../api/client";
 import { createRrf, type RrfSkillIn } from "../../api/endpoints/rrfs";
 import { listSkills } from "../../api/endpoints/skills";
+import { useDebounced } from "../../hooks/useDebounced";
 
 export default function RrfCreate() {
   const nav = useNavigate();
@@ -17,7 +18,8 @@ export default function RrfCreate() {
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const skillsQ = useQuery({ queryKey: ["skills", "picker", q], queryFn: () => listSkills({ q, limit: 8 }), enabled: q.trim().length > 0 });
+  const term = useDebounced(q.trim());
+  const skillsQ = useQuery({ queryKey: ["skills", "picker", term], queryFn: () => listSkills({ q: term, limit: 8 }), enabled: term.length > 0 });
   const results = useMemo(() => (skillsQ.data?.items ?? []).filter((s) => !skills.some((x) => x.skill_id === s.skill_id)), [skillsQ.data, skills]);
   const nameById = useMemo(() => new Map((skillsQ.data?.items ?? []).map((s) => [s.skill_id, s.skill_name])), [skillsQ.data]);
   const [names, setNames] = useState<Map<number, string>>(new Map());

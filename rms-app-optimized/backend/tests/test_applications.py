@@ -15,6 +15,7 @@ import httpx
 from httpx import ASGITransport
 
 from app.main import create_app
+from tests.dates import day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -52,7 +53,7 @@ async def _setup() -> dict:
             "position_title": "Pipeline Test Role", "positions_count": 5,
             "assignment_location": "Offshore (India)", "justification": "pipeline tests",
             "project_name": "Smart Load", "project_type": "T_AND_M",
-            "needed_by_date": "2026-10-01", "min_experience_years": 3, "bu_id": _BU_ID,
+            "needed_by_date": day(90), "min_experience_years": 3, "bu_id": _BU_ID,
             "skills": [{"skill_id": sid, "req_type": "ESSENTIAL", "priority": 5}],
         })
         rid = r.json()["data"]["rrf_id"]

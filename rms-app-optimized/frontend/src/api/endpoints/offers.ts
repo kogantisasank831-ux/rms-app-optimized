@@ -5,12 +5,13 @@ export interface Offer {
   candidate_name: string | null; designation: string;
   ctc_annual: string; monthly_gross: string | null; joining_date: string; work_location: string;
   status: string; valid_until: string | null; letter_object_key: string | null; created_at: string;
+  letter_url?: string | null; // signed link to the current letter; only on getOffer
 }
 export interface OfferCreatePayload {
   application_id: string; candidate_name?: string; designation: string; ctc_annual: string;
-  monthly_gross?: string; joining_date: string; work_location: string; valid_until?: string;
+  monthly_gross?: string | null; joining_date: string; work_location: string; valid_until?: string | null;
 }
-export type OfferUpdatePayload = Partial<Omit<OfferCreatePayload, "application_id">>;
+export type OfferUpdatePayload = Partial<Omit<OfferCreatePayload, "application_id">>; // null clears an optional term
 
 export interface OfferSummary { offer_id: string; application_id: string; offer_code: string; status: string; letter_ready: boolean; }
 export async function listOffers(): Promise<OfferSummary[]> {

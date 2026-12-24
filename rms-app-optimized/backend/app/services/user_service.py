@@ -6,12 +6,13 @@ transaction (INV-02). Business rules live here, not in the router or repo.
 """
 from __future__ import annotations
 
+import secrets
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, ValidationError
-from app.core.security import get_password_hash
+from app.core.security import hash_password, validate_new_password
 from app.models.user import User
 from app.repositories import candidate_repo, user_repo
 from app.services import audit_service, avatar_service
@@ -19,7 +20,11 @@ from app.services import audit_service, avatar_service
 # A newly-created employee cannot be a bare CANDIDATE — the directory is for staff
 # who can sit on panels or run the hiring flow.
 _CREATABLE_ROLES = ("ADMIN", "HR", "HIRING_MANAGER", "BU_HEAD", "INTERVIEWER")
-DEFAULT_TEMP_PASSWORD = "Passw0rd!23"  # demo default; employee should change on first login
+
+
+def _temporary_password() -> str:
+    """Random and shown to the admin once; only its hash is stored."""
+    return secrets.token_urlsafe(9)
 
 
 def _public(user: User, role_code: str, role_name: str) -> dict:
@@ -66,9 +71,11 @@ async def create_user(
     if await user_repo.get_by_email(db, email):
         raise ConflictError(f"A user with email '{email}' already exists", code="RMS-E-4091")
 
-    pw = password.strip() if password and password.strip() else DEFAULT_TEMP_PASSWORD
+    generated = None if password and password.strip() else _temporary_password()
+    pw = generated or (password or "").strip()
+    validate_new_password(pw)
     user = await user_repo.insert(
-        db, email=email, password_hash=get_password_hash(pw), full_name=full_name,
+        db, email=email, password_hash=await hash_password(pw), full_name=full_name,
         role_id=role.role_id, designation=(designation or "").strip() or None,
     )
     result = _public(user, role.role_code, role.role_name)
@@ -77,25 +84,23 @@ async def create_user(
         performed_by=actor_id, after_state=result,
     )
     await db.commit()
-    return await _public_with_photo(user, role.role_code, role.role_name)
+    row = await _public_with_photo(user, role.role_code, role.role_name)
+    row["temporary_password"] = generated  # None when the admin typed one
+    return row
 
 
-async def set_active(
-    db: AsyncSession, *, user_id: uuid.UUID, is_active: bool, actor_id: uuid.UUID,
-) -> dict:
+async def reset_password(db: AsyncSession, *, user_id: uuid.UUID, actor_id: uuid.UUID) -> dict:
+    """ADMIN gives a locked-out employee a new temporary password."""
     user = await user_repo.get_by_id(db, user_id)
     if user is None:
         raise NotFoundError(f"User {user_id} not found", code="RMS-E-4041")
-    before = user.is_active
-    user = await user_repo.set_active(db, user, is_active)
+    temporary = _temporary_password()
+    user.password_hash = await hash_password(temporary)
     await audit_service.record(
-        db, entity_type="USER", entity_id=str(user.user_id),
-        action="ACTIVATE" if is_active else "DEACTIVATE",
-        performed_by=actor_id,
-        before_state={"is_active": before}, after_state={"is_active": is_active},
+        db, entity_type="USER", entity_id=str(user_id), action="PASSWORD_RESET", performed_by=actor_id,
     )
     await db.commit()
-    return await _public_with_photo(user, user.role.role_code, user.role.role_name)
+    return {"user_id": str(user_id), "temporary_password": temporary}
 
 
 async def admin_update(
@@ -112,6 +117,14 @@ async def admin_update(
     user = await user_repo.get_by_id(db, user_id)
     if user is None:
         raise NotFoundError(f"User {user_id} not found", code="RMS-E-4041")
+
+    if user_id == actor_id and (
+        is_active is False or (role_code is not None and role_code != user.role.role_code)
+    ):
+        raise ValidationError(
+            "You cannot deactivate your own account or change your own role. Ask another administrator.",
+            code="RMS-E-4001",
+        )
 
     before = _public(user, user.role.role_code, user.role.role_name)
     role_id: int | None = None

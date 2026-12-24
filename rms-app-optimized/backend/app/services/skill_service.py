@@ -4,8 +4,10 @@ from __future__ import annotations
 import io
 import json
 
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.models.skill import SkillMaster
 from app.repositories import skill_repo
@@ -59,7 +61,9 @@ def _parse_xlsx(data: bytes) -> list[tuple[str, str | None, list[str]]]:
 
 
 async def import_xlsx(db: AsyncSession, data: bytes, actor_id) -> dict:
-    parsed = _parse_xlsx(data)
+    if len(data) > settings.MAX_UPLOAD_MB * 1024 * 1024:
+        raise ValidationError(f"File exceeds {settings.MAX_UPLOAD_MB} MB limit", code="RMS-E-4001")
+    parsed = await run_in_threadpool(_parse_xlsx, data)
     inserted = updated = 0
     for name, cat, aliases in parsed:
         result = await skill_repo.upsert(db, name, cat, aliases)

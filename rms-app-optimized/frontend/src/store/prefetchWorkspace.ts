@@ -2,8 +2,8 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
-import { listApplications } from "../api/endpoints/applications";
-import { listCandidates } from "../api/endpoints/candidates";
+import { offerEligibleQuery } from "../api/endpoints/applications";
+import { candidatePageQuery } from "../api/endpoints/candidates";
 import { myInterviews } from "../api/endpoints/interviews";
 import { listOffers } from "../api/endpoints/offers";
 import { listRrfs } from "../api/endpoints/rrfs";
@@ -24,12 +24,12 @@ interface Target {
 const TARGETS: Target[] = [
   // Requisitions list — also feeds the Pipeline RRF picker.
   { key: ["rrfs"], fn: () => listRrfs({ limit: 100 }), roles: ["ADMIN", "HR", "HIRING_MANAGER", "BU_HEAD"] },
-  // Candidates list — also used by the Pipeline board.
-  { key: ["candidates"], fn: () => listCandidates({ limit: 100 }), roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
+  // First page of the Candidates list.
+  { key: candidatePageQuery().queryKey, fn: candidatePageQuery().queryFn, roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
   // My Interviews.
   { key: ["my-interviews"], fn: () => myInterviews(), roles: null },
   // Offers page: eligible applications + released offers.
-  { key: ["apps", "offer-eligible"], fn: () => listApplications({ limit: 100 }), roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
+  { key: offerEligibleQuery.queryKey, fn: offerEligibleQuery.queryFn, roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
   { key: ["offers"], fn: () => listOffers(), roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
 ];
 

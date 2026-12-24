@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,8 @@ from app.schemas.application import ApplicationCreate, TransitionRequest
 from app.services import pipeline_service
 
 router = APIRouter(prefix="/applications", tags=["applications"])
+
+AppStatus = Literal["ACTIVE", "ON_HOLD", "REJECTED", "WITHDRAWN", "HIRED"]
 
 _READ_ROLES = ("ADMIN", "HR", "HIRING_MANAGER")
 _WRITE_ROLES = ("ADMIN", "HR")
@@ -30,10 +33,10 @@ async def create_application(
 
 @router.get("")
 async def list_applications(
-    rrf_id: str | None = Query(default=None),
-    stage: str | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
-    q: str | None = Query(default=None),
+    rrf_id: uuid.UUID | None = Query(default=None),
+    stage: str | None = Query(default=None, description="One stage, or several separated by commas"),
+    status_filter: AppStatus | None = Query(default=None, alias="status"),
+    q: str | None = Query(default=None, max_length=120),
     sort: str = Query(default="recent"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
@@ -49,7 +52,7 @@ async def list_applications(
 
 @router.get("/pipeline-stats")
 async def pipeline_stats(
-    rrf_id: str = Query(...),
+    rrf_id: uuid.UUID = Query(...),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(*_READ_ROLES)),
 ) -> dict:

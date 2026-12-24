@@ -8,8 +8,8 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -21,6 +21,7 @@ from app.services import audit_service, notification_service, pipeline_service, 
 from app.utils.pdf_render import render_offer_letter
 
 _TEMPLATE_KEY = "templates/offer_template_v1.html"
+_CLEARABLE = {"candidate_name", "monthly_gross", "valid_until"}  # optional on the letter
 
 # offer state machine (LLD 4.3 / G16-G17)
 OFFER_GUARD: dict[str, dict] = {
@@ -65,10 +66,11 @@ def serialize(o: Offer) -> dict:
     }
 
 
-async def list_offers(db: AsyncSession) -> list[dict]:
+async def list_offers(db: AsyncSession, user: User) -> list[dict]:
     """Lightweight list keyed by application_id — used by the Offers console to show each
     application's offer status (Draft / Shared / Accepted / Declined)."""
-    rows = await offer_repo.list_all(db)
+    hm_id = user.user_id if user.role_code == "HIRING_MANAGER" else None
+    rows = await offer_repo.list_scoped(db, hm_user_id=hm_id)
     return [
         {
             "offer_id": str(o.offer_id),
@@ -136,11 +138,14 @@ async def update_offer(db: AsyncSession, user: User, offer_id: uuid.UUID, payloa
     fields = payload.model_dump(exclude_unset=True)
     for key in ("candidate_name", "designation", "ctc_annual", "monthly_gross",
                 "joining_date", "work_location", "valid_until"):
-        if key in fields and fields[key] is not None:
-            value = fields[key]
-            if isinstance(value, str):
-                value = value.strip() or None
-            setattr(offer, key, value)
+        if key not in fields:
+            continue
+        value = fields[key]
+        if isinstance(value, str):
+            value = value.strip() or None
+        if value is None and key not in _CLEARABLE:
+            continue
+        setattr(offer, key, value)
     # Editing terms invalidates any previously generated letter — force a regenerate before release.
     offer.letter_object_key = None
     await audit_service.record(
@@ -157,6 +162,9 @@ async def generate_letter(db: AsyncSession, user: User, offer_id: uuid.UUID) -> 
     offer = await offer_repo.get_by_id(db, offer_id)
     if offer is None:
         raise NotFoundError("Offer not found", code="RMS-E-4041")
+    if offer.status != "DRAFT":
+        # The candidate may already have this letter; replacing it would change what they accepted.
+        raise TransitionError("The letter cannot be changed once the offer has been shared", code="RMS-E-4221")
     app = await application_repo.get_by_id(db, offer.application_id)
     default_name = app.candidate.full_name if app and app.candidate else "Candidate"
     candidate_name = offer.candidate_name or default_name
@@ -183,7 +191,7 @@ async def generate_letter(db: AsyncSession, user: User, offer_id: uuid.UUID) -> 
         "signatory_name": settings.OFFER_SIGNATORY_NAME,
         "signatory_title": settings.OFFER_SIGNATORY_TITLE,
     }
-    data, content_type, ext = render_offer_letter(template_html, variables)
+    data, content_type, ext = await run_in_threadpool(render_offer_letter, template_html, variables)
     year = offer.created_at.year if offer.created_at else datetime.datetime.now(datetime.timezone.utc).year
     key = f"{storage_service.OFFER_PREFIX}{year}/{offer.offer_code}.{ext}"
     await storage_service.put_object(key, data, content_type,
@@ -218,7 +226,7 @@ async def transition(db: AsyncSession, user: User, offer_id: uuid.UUID, action: 
     if rule is None:
         raise TransitionError(f"Unknown action '{action}'", code="RMS-E-4221")
 
-    offer = await offer_repo.get_by_id(db, offer_id)
+    offer = await offer_repo.lock_by_id(db, offer_id)
     if offer is None:
         raise NotFoundError("Offer not found", code="RMS-E-4041")
     from_status = offer.status
@@ -261,5 +269,12 @@ async def get_offer(db: AsyncSession, user: User, offer_id: uuid.UUID) -> dict:
     offer = await offer_repo.get_by_id(db, offer_id)
     if offer is None:
         raise NotFoundError("Offer not found", code="RMS-E-4041")
-    return serialize(offer)
+    if user.role_code == "HIRING_MANAGER":
+        app = await application_repo.get_by_id(db, offer.application_id)
+        if app is None or app.rrf.created_by != user.user_id:
+            raise ForbiddenError("This offer is not on one of your requisitions", code="RMS-E-4031")
+    letter_url = None
+    if offer.letter_object_key:
+        letter_url = await storage_service.presigned_get_url(offer.letter_object_key, ensure_exists=False)
+    return {**serialize(offer), "letter_url": letter_url}
 

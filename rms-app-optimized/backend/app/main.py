@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.core.config import settings
 from app.core.errors import AppError, error_body
@@ -29,6 +30,7 @@ from app.routers import offers as offers_router
 from app.routers import rrfs as rrfs_router
 from app.routers import skills as skills_router
 from app.routers import users as users_router
+from app.services import dashboard_service
 
 API_PREFIX = "/api/v1"
 _log = logging.getLogger("rms.main")
@@ -36,7 +38,8 @@ _log = logging.getLogger("rms.main")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Startup: nothing to warm up (engine/pool are lazy).
+    if settings.has_public_jwt_secret:
+        _log.warning("JWT_SECRET is a public default: anyone can forge sign-ins. Set it before sharing this app.")
     yield
     # Shutdown: gracefully close pooled connections so we don't leave idle backends lingering
     # on the shared Postgres server across restarts.
@@ -64,6 +67,10 @@ def create_app() -> FastAPI:
         request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = request_id
         response = await call_next(request)
+        # Any successful write may change a dashboard number; login is the only write that cannot.
+        if (request.method not in ("GET", "HEAD", "OPTIONS") and response.status_code < 400
+                and not request.url.path.endswith("/auth/login")):
+            dashboard_service.invalidate()
         response.headers["X-Request-ID"] = request_id
         return response
 
@@ -86,6 +93,29 @@ def create_app() -> FastAPI:
             status_code=422,
             content=error_body("RMS-E-4001", "Validation failed", details),
         )
+
+    @app.exception_handler(IntegrityError)
+    async def _integrity_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+        # Unique (23505): two people saved the same thing at once. Foreign key (23503): a referenced
+        # row does not exist. Anything else, such as a missing required value, is a bug here.
+        if getattr(exc.orig, "sqlstate", None) not in ("23505", "23503"):
+            return await _unhandled_handler(request, exc)
+        _log.warning("Integrity error on %s %s: %s", request.method, request.url.path, exc.orig)
+        return JSONResponse(
+            status_code=409,
+            content=error_body("RMS-E-4091", "This conflicts with an existing record. Refresh and try again."),
+        )
+
+    @app.exception_handler(DBAPIError)
+    async def _db_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
+        # SQLSTATE class 22 = the value itself is bad (too long, out of range, unknown enum value).
+        if str(getattr(exc.orig, "sqlstate", "") or "").startswith("22"):
+            _log.warning("Bad value on %s %s: %s", request.method, request.url.path, exc.orig)
+            return JSONResponse(
+                status_code=422,
+                content=error_body("RMS-E-4001", "One of the values is too long or not valid."),
+            )
+        return await _unhandled_handler(request, exc)
 
     @app.exception_handler(Exception)
     async def _unhandled_handler(request: Request, exc: Exception) -> JSONResponse:

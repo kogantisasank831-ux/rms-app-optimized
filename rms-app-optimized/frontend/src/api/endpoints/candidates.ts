@@ -14,10 +14,18 @@ export interface CandidateDetail extends CandidateListItem {
   photo_url?: string | null;
 }
 
-export async function listCandidates(params?: { page?: number; limit?: number }): Promise<Paged<CandidateListItem>> {
+export async function listCandidates(params?: { q?: string; page?: number; limit?: number }): Promise<Paged<CandidateListItem>> {
   const r = await api.get<Envelope<CandidateListItem[]>>("/candidates", { params });
   return { items: r.data.data, total: r.data.meta?.total ?? r.data.data.length };
 }
+
+export const CANDIDATE_PAGE_SIZE = 50;
+
+/** Query for one page of the Candidates list; shared with the prefetch so both use the same cache entry. */
+export const candidatePageQuery = (q = "", page = 1) => ({
+  queryKey: ["candidates", "list", q, page],
+  queryFn: () => listCandidates({ q: q || undefined, page, limit: CANDIDATE_PAGE_SIZE }),
+});
 
 export async function getCandidate(id: string): Promise<CandidateDetail> {
   const r = await api.get<Envelope<CandidateDetail>>(`/candidates/${id}`);

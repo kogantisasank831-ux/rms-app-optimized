@@ -52,6 +52,15 @@ export async function listApplications(params?: { rrf_id?: string; stage?: strin
   return { items: r.data.data, total: r.data.meta?.total ?? r.data.data.length };
 }
 
+/** Stages from which a candidate can receive (or already has) an offer. */
+export const OFFER_STAGES = ["SHORTLISTED", "INTERVIEW_R1", "INTERVIEW_R2", "INTERVIEW_MGMT", "OFFER", "OFFER_ACCEPTED"];
+
+/** Query behind the Offers page; shared with the prefetch so both use the same cache entry. */
+export const offerEligibleQuery = {
+  queryKey: ["apps", "offer-eligible"],
+  queryFn: () => listApplications({ stage: OFFER_STAGES.join(","), limit: 100 }),
+};
+
 export async function getPipelineStats(rrfId: string): Promise<PipelineStats> {
   return (await api.get<Envelope<PipelineStats>>("/applications/pipeline-stats", { params: { rrf_id: rrfId } })).data.data;
 }

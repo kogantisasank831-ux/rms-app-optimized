@@ -71,6 +71,7 @@ async def generate(db: AsyncSession, user: User, rrf_id: uuid.UUID) -> dict:
     rrf = await _load_writable_rrf(db, user, rrf_id)
     facts = rrf_service.serialize(rrf)
 
+    await db.commit()  # give the connection back to the pool during the slow AI call
     # agent call logs its own ai_agent_runs row (INV-12) in an independent session;
     # on failure it raises AgentFailure (RMS-E-5021) and the manual save path stays available.
     agent_out = await jd_creation.generate_jd(

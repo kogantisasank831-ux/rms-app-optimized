@@ -11,7 +11,7 @@ Recommendation = Literal["SELECT", "REJECT", "HOLD"]
 class SkillRatingIn(BaseModel):
     skill_id: int
     rating: int = Field(ge=1, le=5)
-    remarks: str | None = None
+    remarks: str | None = Field(default=None, max_length=300)
 
 
 # Canonical assessment categories captured on every consolidated feedback.

@@ -19,9 +19,9 @@ _ROLES = ("ADMIN", "HR")
 @router.get("")
 async def list_offers(
     db: AsyncSession = Depends(get_db),
-    _user: User = Depends(require_roles(*_ROLES, "HIRING_MANAGER")),
+    user: User = Depends(require_roles(*_ROLES, "HIRING_MANAGER")),
 ) -> dict:
-    return {"success": True, "data": await offer_service.list_offers(db)}
+    return {"success": True, "data": await offer_service.list_offers(db, user)}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

@@ -5,16 +5,21 @@ import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer, joinedload, lazyload
 
 from app.models.application import Application
 from app.models.candidate import Candidate
 from app.models.rrf import RRF
 
 
-async def get_by_id(db: AsyncSession, application_id: uuid.UUID) -> Application | None:
-    return (
-        await db.execute(select(Application).where(Application.application_id == application_id))
-    ).unique().scalar_one_or_none()
+async def get_by_id(
+    db: AsyncSession, application_id: uuid.UUID, *, refresh: bool = False
+) -> Application | None:
+    """`refresh=True` re-reads the row even if this session already loaded it (use after a lock)."""
+    stmt = select(Application).where(Application.application_id == application_id)
+    if refresh:
+        stmt = stmt.execution_options(populate_existing=True)
+    return (await db.execute(stmt)).unique().scalar_one_or_none()
 
 
 async def lock_by_id(db: AsyncSession, application_id: uuid.UUID) -> bool:
@@ -49,7 +54,7 @@ async def list_scoped(
     db: AsyncSession,
     *,
     rrf_id: uuid.UUID | None = None,
-    stage: str | None = None,
+    stages: list[str] | None = None,
     status: str | None = None,
     hm_user_id: uuid.UUID | None = None,
     q: str | None = None,
@@ -60,8 +65,8 @@ async def list_scoped(
     stmt = select(Application)
     if rrf_id is not None:
         stmt = stmt.where(Application.rrf_id == rrf_id)
-    if stage is not None:
-        stmt = stmt.where(Application.current_stage == stage)
+    if stages:
+        stmt = stmt.where(Application.current_stage.in_(stages))
     if status is not None:
         stmt = stmt.where(Application.status == status)
     if hm_user_id is not None:
@@ -69,17 +74,26 @@ async def list_scoped(
         stmt = stmt.where(Application.rrf_id.in_(select(RRF.rrf_id).where(RRF.created_by == hm_user_id)))
     if q:
         # search by candidate name (EXISTS subquery — no join needed)
-        stmt = stmt.where(Application.candidate.has(Candidate.full_name.ilike(f"%{q.strip()}%")))
+        stmt = stmt.where(Application.candidate.has(Candidate.full_name.icontains(q.strip(), autoescape=True)))
 
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
 
     if sort == "score":
         stmt = stmt.order_by(Application.ai_screen_score.desc().nullslast(), Application.created_at.desc())
     elif sort == "name":
-        stmt = stmt.join(Candidate, Application.candidate_id == Candidate.candidate_id).order_by(Candidate.full_name.asc())
+        stmt = stmt.join(Candidate, Application.candidate_id == Candidate.candidate_id).order_by(
+            Candidate.full_name.asc()
+        )
     else:  # recent
         stmt = stmt.order_by(Application.created_at.desc())
 
+    # A stable last sort key, otherwise ties can repeat or vanish between pages.
+    stmt = stmt.order_by(Application.application_id)
+    # Lists never show CV text (up to 200 KB each) or requisition skills, so do not load them.
+    stmt = stmt.options(
+        joinedload(Application.candidate).options(defer(Candidate.cv_text), defer(Candidate.parsed_cv)),
+        joinedload(Application.rrf).options(lazyload(RRF.skills)),
+    )
     rows = (await db.execute(stmt.limit(limit).offset(offset))).unique().scalars().all()
     return list(rows), total
 

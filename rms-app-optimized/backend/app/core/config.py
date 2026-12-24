@@ -4,10 +4,16 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # rms-app/.env  (config.py -> core -> app -> backend -> rms-app)
 _ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+
+
+# Values that appear in this repository, so anyone could sign their own admin token with them.
+_PUBLIC_JWT_SECRETS = {"", "dev-only-change-me", "replace-this-before-production"}
+_LOCAL_ENVS = {"dev", "test"}
 
 
 class Settings(BaseSettings):
@@ -28,6 +34,11 @@ class Settings(BaseSettings):
     MINIO_SECRET_KEY: str = ""
     MINIO_SECURE: bool = False
     MINIO_BUCKET: str = ""
+    # Host the BROWSER uses for download links, when it differs from MINIO_ENDPOINT (in Docker the
+    # API talks to "minio:9000", which a browser cannot resolve). Blank = use MINIO_ENDPOINT.
+    MINIO_PUBLIC_ENDPOINT: str = ""
+    MINIO_PUBLIC_SECURE: bool = False
+    MINIO_REGION: str = "us-east-1"  # only used to sign links for MINIO_PUBLIC_ENDPOINT
 
     # --- AI ---
     ANTHROPIC_API_KEY: str = ""
@@ -46,6 +57,8 @@ class Settings(BaseSettings):
     # --- Auth / app ---
     JWT_SECRET: str = "dev-only-change-me"
     JWT_EXPIRE_MINUTES: int = 480
+    LOGIN_MAX_FAILURES: int = 10  # failed sign-ins per email before a temporary lock
+    LOGIN_LOCK_MINUTES: int = 15
     CORS_ORIGINS: str = "http://localhost:3000"
     APP_ENV: str = "dev"
     MAX_UPLOAD_MB: int = 10
@@ -53,6 +66,27 @@ class Settings(BaseSettings):
     AUTO_SCREEN_ON_CREATE: bool = True  # auto-run resume_screening when an application is created
     AUTO_SUMMARIZE_FEEDBACK: bool = True  # auto-run feedback_summarization after feedback is saved
     AUTO_GENERATE_QUESTIONS: bool = True  # pre-generate interview_questions in the background on scheduling
+
+    # --- First admin, created by `python -m app.db.seed` outside dev/test (no demo accounts there) ---
+    ADMIN_EMAIL: str = ""
+    ADMIN_PASSWORD: str = ""
+
+    @property
+    def is_local(self) -> bool:
+        return self.APP_ENV.lower() in _LOCAL_ENVS
+
+    @property
+    def has_public_jwt_secret(self) -> bool:
+        return self.JWT_SECRET.strip() in _PUBLIC_JWT_SECRETS
+
+    @model_validator(mode="after")
+    def _require_private_jwt_secret(self) -> "Settings":
+        if not self.is_local and self.has_public_jwt_secret:
+            raise ValueError(
+                "JWT_SECRET must be set to a private random value when APP_ENV is not dev/test "
+                "(e.g. `openssl rand -hex 32`)"
+            )
+        return self
 
     @property
     def sync_database_url(self) -> str:

@@ -13,6 +13,7 @@ from httpx import ASGITransport
 
 from app.core.config import settings
 from app.main import create_app
+from tests.dates import day
 
 app = create_app()
 transport = ASGITransport(app=app)
@@ -65,7 +66,7 @@ async def _setup() -> dict:
             "position_title": "AWS Java Solace Developer", "positions_count": 2,
             "assignment_location": "Offshore (India)", "justification": "screening test",
             "project_name": "Smart Load", "project_type": "T_AND_M",
-            "needed_by_date": "2026-10-01", "min_experience_years": 4, "bu_id": _BU_ID,
+            "needed_by_date": day(90), "min_experience_years": 4, "bu_id": _BU_ID,
             "skills": [{"skill_id": skills[0]["skill_id"], "req_type": "ESSENTIAL", "priority": 5},
                        {"skill_id": skills[1]["skill_id"], "req_type": "DESIRED", "priority": 3}],
         })).json()["data"]["rrf_id"]

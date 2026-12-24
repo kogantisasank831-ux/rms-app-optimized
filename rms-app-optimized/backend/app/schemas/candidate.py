@@ -13,12 +13,12 @@ class CandidateCreate(BaseModel):
     """JSON `payload` part of the multipart request (the CV file is a separate part)."""
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(min_length=3, max_length=255)
-    phone: str | None = None
-    total_experience_years: float | None = Field(default=None, ge=0)
-    current_company: str | None = None
-    notice_period_days: int | None = Field(default=None, ge=0)
-    current_ctc: str | None = None
-    expected_ctc: str | None = None
+    phone: str | None = Field(default=None, max_length=20)
+    total_experience_years: float | None = Field(default=None, ge=0, le=80)
+    current_company: str | None = Field(default=None, max_length=120)
+    notice_period_days: int | None = Field(default=None, ge=0, le=3650)
+    current_ctc: str | None = Field(default=None, max_length=40)
+    expected_ctc: str | None = Field(default=None, max_length=40)
     source: Source = "DIRECT"
 
 

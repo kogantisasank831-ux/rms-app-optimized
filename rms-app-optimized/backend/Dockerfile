@@ -23,6 +23,10 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . .
 
+# Do not run the API as root.
+RUN useradd --create-home --uid 10001 rms
+USER rms
+
 EXPOSE 8000
 HEALTHCHECK --interval=20s --timeout=5s --start-period=30s --retries=3 \
   CMD curl -fsS http://localhost:8000/api/v1/health || exit 1
