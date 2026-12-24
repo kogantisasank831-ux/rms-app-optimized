@@ -394,6 +394,7 @@ A public careers site plus candidate self-service, integrated into the real ATS 
 - **Skill Master:** in-UI add/edit skills (`POST`/`PATCH /skills`).
 - **Offers console:** offer-status column (Draft / **Offer shared** / Accepted / Declined) via `GET /offers`.
 - **Command Center:** clickable KPI cards (role-aware deep links) + time-of-day greeting.
+- **Notification bell** (topbar, staff): `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all`; own rows only, checked every 30 s. Links use `/rrfs/:id`, `/interviews/:id`, `/offers/:id` and `/applications/:id` (opens the pipeline on that candidate).
 - **Global background-activity indicator** (TanStack `useIsMutating`/`useIsFetching`) in the topbar; collapsible sidebar can re-expand.
 
 *End of architecture.md.*

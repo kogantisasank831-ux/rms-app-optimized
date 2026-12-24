@@ -46,6 +46,19 @@ async def get_by_application(db: AsyncSession, application_id: uuid.UUID) -> Off
     ).scalar_one_or_none()
 
 
+async def released_by(db: AsyncSession, offer_id: uuid.UUID) -> uuid.UUID | None:
+    """Who shared the offer with the candidate."""
+    return (
+        await db.execute(
+            text(
+                "SELECT changed_by FROM offer_status_history "
+                "WHERE offer_id = :o AND to_status = 'RELEASED' ORDER BY history_id DESC LIMIT 1"
+            ),
+            {"o": offer_id},
+        )
+    ).scalar_one_or_none()
+
+
 async def list_scoped(db: AsyncSession, *, hm_user_id: uuid.UUID | None = None) -> list[Offer]:
     stmt = select(Offer)
     if hm_user_id is not None:
