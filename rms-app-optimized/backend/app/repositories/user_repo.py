@@ -19,6 +19,13 @@ async def get_by_id(db: AsyncSession, user_id: uuid.UUID) -> User | None:
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
+async def active_ids_by_role(db: AsyncSession, role_code: str) -> list[uuid.UUID]:
+    stmt = select(User.user_id).join(Role, Role.role_id == User.role_id).where(
+        Role.role_code == role_code, User.is_active.is_(True)
+    )
+    return list((await db.execute(stmt)).scalars().all())
+
+
 async def get_role_by_code(db: AsyncSession, role_code: str) -> Role | None:
     stmt = select(Role).where(Role.role_code == role_code)
     return (await db.execute(stmt)).scalar_one_or_none()

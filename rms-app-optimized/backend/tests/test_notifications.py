@@ -4,7 +4,8 @@ from __future__ import annotations
 from app.db.session import SessionLocal
 from app.services import notification_service
 from tests.dates import day
-from tests.test_offers import CTX, _app, _approved_rrf, _client, _h
+from tests.test_accounts import _signup
+from tests.test_offers import CTX, _app, _approved_rrf, _client, _db, _h
 
 LIST = "/api/v1/notifications"
 TERMS = {"designation": "Engineer", "ctc_annual": "Rs. 10,00,000", "joining_date": day(60), "work_location": "Mumbai"}
@@ -116,3 +117,46 @@ async def test_offer_answer_reaches_the_recruiter_who_sent_it():
             newest = (await _mine(c, token))["data"][0]
             assert newest["title"] == "Offer accepted by Offer Cand"
             assert newest["link_path"] == f"/offers/{oid}"
+
+
+async def _apply(c, rid: str) -> str:
+    """Sign up on the careers page and apply; returns the link staff should be sent."""
+    me = _h((await _signup(c)).json()["data"]["access_token"])
+    r = await c.post("/api/v1/careers/apply", headers=me, json={"rrf_id": rid})
+    assert r.status_code == 201, r.text
+    assert (await _mine(c, me["Authorization"].split()[1]))["data"] == []
+    return f"/applications/{r.json()['data']['application_id']}"
+
+
+async def _links(c, token: str) -> list[str]:
+    return [n["link_path"] for n in (await _mine(c, token))["data"]]
+
+
+async def test_careers_application_alerts_the_manager_and_hr():
+    async with _client() as c:
+        rid = await _approved_rrf(c, CTX, positions_count=1)
+        link = await _apply(c, rid)
+        for token in (CTX["hr"], CTX["hm"]):
+            newest = (await _mine(c, token))["data"][0]
+            assert newest["title"] == "Asha Applicant applied for Offer Test Role"
+            assert newest["link_path"] == link
+        assert link not in await _links(c, CTX["bu"])
+
+
+async def test_careers_application_goes_only_to_the_assigned_recruiter():
+    async with _client() as c:
+        rid = await _approved_rrf(c, CTX, positions_count=1)
+        login = await c.post("/api/v1/auth/login", json={"email": "interviewer@rms.local", "password": "Passw0rd!23"})
+        rep = login.json()["data"]["access_token"]
+        with _db() as cx:
+            cx.execute("UPDATE rrf SET hr_rep_user_id = %s WHERE rrf_id = %s", (await _user_id(c, rep), rid))
+        link = await _apply(c, rid)
+        assert link in await _links(c, rep)
+        assert link in await _links(c, CTX["hm"])
+        assert link not in await _links(c, CTX["hr"])
+
+
+async def test_application_added_by_staff_sends_no_new_applicant_alert():
+    async with _client() as c:
+        link = f"/applications/{await _app(c, at_offer=False)}"
+        assert link not in await _links(c, CTX["hm"])
