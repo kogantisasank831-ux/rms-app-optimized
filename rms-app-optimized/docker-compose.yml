@@ -61,6 +61,11 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       APP_ENV: ${APP_ENV:-dev}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      COMPANY_NAME: ${COMPANY_NAME:-Your Company Name}
+      COMPANY_ADDRESS: ${COMPANY_ADDRESS:-}
+      COMPANY_CONTACT: ${COMPANY_CONTACT:-}
+      OFFER_SIGNATORY_NAME: ${OFFER_SIGNATORY_NAME:-}
+      OFFER_SIGNATORY_TITLE: ${OFFER_SIGNATORY_TITLE:-Authorised Signatory}
     command: >-
       sh -c "alembic upgrade head &&
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"

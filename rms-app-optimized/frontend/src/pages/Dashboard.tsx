@@ -5,7 +5,8 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { getInsights, getMetrics, type Metrics } from "../api/endpoints/dashboard";
 import { useAuth } from "../auth/AuthContext";
-import { TcgLoader } from "../components/TcgLoader";
+import { BRAND_NAME, BRAND_SUFFIX, PRODUCT_NAME } from "../brand";
+import { LoaderMark } from "../components/LoaderMark";
 import { usePrefetchWorkspace } from "../store/prefetchWorkspace";
 
 const STAGE_ORDER = [
@@ -81,9 +82,9 @@ function CommandCenterLoader({ ready, onDismiss }: { ready: boolean; onDismiss: 
   // This makes the boot → command-center loader hand-off look like one continuous animation.
   return createPortal(
     <div className={`cc-loader${leaving ? " leaving" : ""}`} role="status" aria-live="polite">
-      <TcgLoader />
-      <div className="cc-wordmark">tcg<span>digital</span></div>
-      <div className="cc-welcome">Welcome to DataAlchemists ATS</div>
+      <LoaderMark />
+      <div className="cc-wordmark">{BRAND_NAME}<span>{BRAND_SUFFIX}</span></div>
+      <div className="cc-welcome">Welcome to {PRODUCT_NAME}</div>
       <div className="cc-line" key={done ? "done" : i} aria-hidden="true">{done ? "Done! ✨" : CC_LINES[i]}</div>
       <div className={`cc-bar${done ? " done" : ""}`}><i /></div>
       <span className="sr-only">Application is loading</span>

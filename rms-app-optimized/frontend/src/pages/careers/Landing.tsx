@@ -4,20 +4,18 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { listJobs } from "../../api/endpoints/careers";
 import { useAuth } from "../../auth/AuthContext";
-import { TcgLogo } from "../../components/brand";
-import { CareersLoaderMark } from "./CareersLoaderMark";
+import { BRAND_NAME, BRAND_SUFFIX, PRODUCT_NAME } from "../../brand";
+import { BrandLogo } from "../../components/brand";
+import { LoaderMark } from "../../components/LoaderMark";
 
 /**
  * Public careers landing page.
  *
- * Shows the branded TCG Digital careers loader animation, then reveals a hero
+ * Shows the branded careers loader animation, then reveals a hero
  * with two entry points — "Search open roles" (the careers dashboard at
  * /careers/roles) and "Candidate login / Sign up". While the loader animates we
  * prefetch the open-roles list into the query cache, so the careers dashboard
  * ("this page") is already loading in the background and opens instantly.
- *
- * The loader SVG mark + its scoped keyframes are injected verbatim from the
- * approved mockup (mockups/tcgdigital-careers-loader.html).
  */
 
 const MESSAGES = [
@@ -80,21 +78,21 @@ export default function Landing() {
       {!hidden && (
         <div className={`lp-loader${leaving ? " leaving" : ""}`} role="status" aria-live="polite">
           <div className="lp-loader-inner">
-            <CareersLoaderMark />
-            <div className="lp-wordmark">tcg<span>digital</span></div>
+            <LoaderMark />
+            <div className="lp-wordmark">{BRAND_NAME}<span>{BRAND_SUFFIX}</span></div>
             <h1 className="lp-title">Find work that moves ideas forward</h1>
             <div className="lp-msg-wrap">
               <p className={`lp-msg${swap ? " swap" : ""}`}>{MESSAGES[msgIndex]}</p>
             </div>
             <div className="lp-progress" aria-hidden="true" />
           </div>
-          <span className="sr-only">Loading the TCG Digital careers experience</span>
+          <span className="sr-only">Loading the {PRODUCT_NAME} careers experience</span>
         </div>
       )}
 
       <main className={`lp-app${ready ? " ready" : ""}`} aria-hidden={ready ? undefined : true}>
         <header className="lp-header">
-          <Link to="/careers" className="lp-brand" aria-label="TCG Digital Careers home"><TcgLogo /><span className="lp-brand-tag">Careers</span></Link>
+          <Link to="/careers" className="lp-brand" aria-label={`${PRODUCT_NAME} careers home`}><BrandLogo tag="Careers" /></Link>
           <nav className="lp-nav">
             <Link to="/careers/roles">Open roles</Link>
             {user?.role === "CANDIDATE" ? (
@@ -111,10 +109,10 @@ export default function Landing() {
         <section className="lp-hero">
           <div className="lp-hero-copy">
             <div className="lp-eyebrow">Build what comes next</div>
-            <h1>Your ideas can shape intelligent enterprises.</h1>
+            <h1>Find the role where your ideas matter.</h1>
             <p>
-              Join people who turn data, engineering, and AI into meaningful outcomes for
-              organizations around the world. Search live openings or sign in to track your journey.
+              Search live openings, apply in minutes, and sign in any time to track
+              your application from first review to offer.
             </p>
             <div className="lp-actions">
               <button className="lp-btn" onClick={goRoles}>Search open roles</button>
@@ -134,7 +132,7 @@ export default function Landing() {
                 <span>Generative AI</span><span>Python</span><span>Cloud</span>
               </div>
               <div className="lp-jobmeta">
-                <span>Kolkata · Hybrid</span>
+                <span>Full-time · Hybrid</span>
                 <span>View role →</span>
               </div>
             </article>

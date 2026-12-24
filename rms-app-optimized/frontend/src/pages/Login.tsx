@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import type { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { PRODUCT_NAME } from "../brand";
 import { Ic, Icon, StaffBrandPanel } from "../components/brand";
 
 export default function Login() {
@@ -49,7 +50,7 @@ export default function Login() {
                 <label>Work email</label>
                 <div className="auth-field">
                   <Icon path={Ic.mail} size={16} />
-                  <input type="text" value={email} autoComplete="username" placeholder="you@tcgdigital.com" onChange={(e) => setEmail(e.target.value)} required />
+                  <input type="text" value={email} autoComplete="username" placeholder="you@company.com" onChange={(e) => setEmail(e.target.value)} required />
                 </div>
               </div>
               <div className="anim" style={{ animationDelay: "400ms", marginBottom: 16 }}>
@@ -76,7 +77,7 @@ export default function Login() {
             </p>
           </div>
         </div>
-        <footer className="auth-footer">© 2026 TCG Digital · DataAlchemists ATS · AI recommends, humans decide</footer>
+        <footer className="auth-footer">© 2026 {PRODUCT_NAME} · AI recommends, humans decide</footer>
       </div>
     </div>
   );

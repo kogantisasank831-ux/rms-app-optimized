@@ -18,11 +18,11 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    # --- Database (shared PG hack_db_02; team schema) ---
+    # --- Database (PostgreSQL; app schema) ---
     DATABASE_URL: str
     PG_SCHEMA: str = "public"
 
-    # --- MinIO (single provided bucket; prefixes for cvs/offers/templates) ---
+    # --- MinIO (single bucket; prefixes for cvs/offers/templates) ---
     MINIO_ENDPOINT: str = ""
     MINIO_ACCESS_KEY: str = ""
     MINIO_SECRET_KEY: str = ""
@@ -32,6 +32,16 @@ class Settings(BaseSettings):
     # --- AI ---
     ANTHROPIC_API_KEY: str = ""
     CLAUDE_MODEL: str = "claude-opus-4-8"
+
+    # --- Branding (UI name lives in frontend/src/brand.ts) ---
+    PRODUCT_NAME: str = "Recruitment Hub"
+
+    # --- Hiring company, printed on offer letters. Optional lines are omitted when blank. ---
+    COMPANY_NAME: str = "Your Company Name"
+    COMPANY_ADDRESS: str = ""
+    COMPANY_CONTACT: str = ""
+    OFFER_SIGNATORY_NAME: str = ""
+    OFFER_SIGNATORY_TITLE: str = "Authorised Signatory"
 
     # --- Auth / app ---
     JWT_SECRET: str = "dev-only-change-me"

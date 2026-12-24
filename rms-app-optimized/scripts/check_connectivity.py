@@ -1,4 +1,4 @@
-"""T-001 connectivity checklist — validates provided hackathon infra.
+"""Connectivity check — validates the configured PostgreSQL, MinIO and Claude API access.
 
 Reads credentials from rms-app/.env (gitignored). No secrets hardcoded here.
 Run:  python scripts/check_connectivity.py
@@ -16,7 +16,7 @@ def load_env() -> dict[str, str]:
     env: dict[str, str] = {}
     p = Path(__file__).resolve().parent.parent / ".env"
     if not p.exists():
-        print(f"FATAL: {p} not found. Copy .env.example -> .env and fill T-07 values.")
+        print(f"FATAL: {p} not found. Copy .env.example -> .env and fill in your values.")
         sys.exit(2)
     for line in p.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -54,7 +54,7 @@ def main() -> int:
     minio_host, _, minio_port = minio_ep.partition(":")
 
     print("=" * 70)
-    print("T-001 CONNECTIVITY CHECKLIST — Team T-07")
+    print("CONNECTIVITY CHECK")
     print("=" * 70)
 
     # 1. VPN / TCP reachability -------------------------------------------------
@@ -164,17 +164,6 @@ def main() -> int:
     except Exception as e:
         record("Claude API", False, f"{type(e).__name__}: {str(e).strip()}")
 
-    # 5. GitLab (host reachability only; auth is manual/browser) ----------------
-    try:
-        import requests
-        repo = env.get("GITLAB_REPO", "https://tcgrepo.tcgdigital.com")
-        host = repo.split("//")[1].split("/")[0]
-        r = requests.get(f"https://{host}", timeout=10, allow_redirects=True, verify=False)
-        record("GitLab host reachable", r.status_code < 500,
-               f"{host} -> HTTP {r.status_code} (login/push is manual)", must=False)
-    except Exception as e:
-        record("GitLab host reachable", False, f"{type(e).__name__}: {str(e).strip()}", must=False)
-
     # --- summary ---------------------------------------------------------------
     print("=" * 70)
     must_fail = [n for n, ok, _, must in results if must and not ok]
@@ -186,7 +175,7 @@ def main() -> int:
     if must_fail:
         print(f"BLOCKING FAILURES: {', '.join(must_fail)}")
         return 1
-    print("ALL MUST CHECKS PASSED — T-001 green.")
+    print("ALL MUST CHECKS PASSED.")
     return 0
 
 

@@ -34,7 +34,7 @@ from app.utils.cv_text_extract import extract_text
 
 _ALLOWED_EXT = {"pdf", "docx"}
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
-_DUMMY_MEETING = "https://teams.microsoft.com/l/meetup-join/dataalchemists-ats-demo"
+_DUMMY_MEETING = "https://teams.microsoft.com/l/meetup-join/recruitment-hub-demo"
 
 
 # --------------------------------------------------------------------------- signup / auth

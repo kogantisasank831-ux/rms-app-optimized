@@ -5,6 +5,7 @@ import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { getInsights, getMetrics } from "../api/endpoints/dashboard";
 import { uploadMyPhoto } from "../api/endpoints/users";
 import { useAuth } from "../auth/AuthContext";
+import { MAKER_NAME, PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand";
 import { useObjectUrl } from "../hooks/useObjectUrl";
 import { Avatar } from "./Avatar";
 import { BrandLoader } from "./BrandLoader";
@@ -90,7 +91,7 @@ export function AppShell() {
               <path d="M20 8v8l-8 4v-8l8-4z" fill="#8ed1fc" />
             </svg>
           </div>
-          <div className="txt"><div className="aside-name">DataAlchemists ATS</div><div className="aside-sub">TCG Digital · RMS</div></div>
+          <div className="txt"><div className="aside-name">{PRODUCT_NAME}</div><div className="aside-sub">{PRODUCT_TAGLINE}</div></div>
           <button className="aside-collapse" onClick={() => setCollapsed((c) => !c)} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 6l-6 6 6 6" /></svg>
           </button>
@@ -120,9 +121,8 @@ export function AppShell() {
           <Outlet />
         </div>
         <footer className="app-footline">
-          <span>Developed by <b>Data Alchemists (T-07)</b> for Hackathon 2026</span>
+          <span>Developed by <b>{MAKER_NAME}</b></span>
           <span>Team Members: Ankit, Deepankar, Manish, Sasank</span>
-          <span>Data Science Competency&nbsp;|&nbsp;TCG Digital</span>
         </footer>
       </div>
 

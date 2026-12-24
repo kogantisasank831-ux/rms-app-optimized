@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TCG Digital RMS — design system (tcgblue)
+   Recruitment app — design system
    Navy sidebar + cool-mist canvas + professional blue accent, Inter type.
    ========================================================================== */
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
@@ -333,8 +333,8 @@ a.stat-card.link:hover { transform: translateY(-2px); border-color: var(--accent
   padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
            max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   background:
-    radial-gradient(circle at 50% 34%, rgba(0,166,138,.09), transparent 27%),
-    radial-gradient(circle at 58% 40%, rgba(244,189,62,.08), transparent 19%),
+    radial-gradient(circle at 50% 34%, rgba(57,172,255,.10), transparent 27%),
+    radial-gradient(circle at 58% 40%, rgba(23,102,166,.06), transparent 19%),
     linear-gradient(rgba(20,60,132,.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(20,60,132,.025) 1px, transparent 1px),
     linear-gradient(180deg, #ffffff 0%, #f5f9fc 100%);
@@ -344,66 +344,26 @@ a.stat-card.link:hover { transform: translateY(-2px); border-color: var(--accent
 @keyframes cc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes cc-out { to { opacity: 0; transform: translateY(-8px); } }
 
-/* ---- TCG Digital animated loading mark (gear-C + sparkles + traveling runner) ---- */
-.tcg-mark { width: clamp(150px, 19vw, 205px); max-width: 60vw; margin: 0 auto 18px; }
-.tcg-mark svg { display: block; width: 100%; height: auto; overflow: visible; }
-.tcg-body { transform-origin: 95px 86px; will-change: transform; animation: tcgBreath 3.8s cubic-bezier(.45,0,.3,1) infinite; }
-.tcg-arc {
-  fill: none; stroke: url(#tcgGearGrad); stroke-width: 23; stroke-linecap: square;
-  stroke-dasharray: 244; stroke-dashoffset: 244; transform-origin: 95px 86px;
-  will-change: stroke-dashoffset, transform;
-  animation: tcgDraw 1.25s cubic-bezier(.65,0,.2,1) forwards, tcgArcDrift 5.5s 1.25s ease-in-out infinite;
-}
-.tcg-tab {
-  fill: url(#tcgGearGrad); opacity: 0; transform-box: fill-box; transform-origin: center;
-  animation: tcgTabIn .48s cubic-bezier(.22,1,.36,1) forwards;
-}
-.tcg-tab.t1 { animation-delay: .18s; }
-.tcg-tab.t2 { animation-delay: .30s; }
-.tcg-tab.t3 { animation-delay: .42s; }
-.tcg-tab.t4 { animation-delay: .54s; }
-.tcg-tab.t5 { animation-delay: .66s; }
-.tcg-spark { transform-box: fill-box; transform-origin: center; will-change: transform, opacity; }
-.tcg-spark-main { fill: url(#tcgGoldGrad); filter: url(#tcgGoldGlow); animation: tcgMainSpark 2.2s cubic-bezier(.4,0,.2,1) infinite; }
-.tcg-spark-sm { fill: #173f91; animation: tcgSmallSpark 2.2s cubic-bezier(.4,0,.2,1) infinite; }
-.tcg-spark-sm.s2 { animation-delay: -.72s; }
-.tcg-spark-sm.s3 { animation-delay: -1.42s; }
-.tcg-runner {
-  fill: #fff; stroke: #0fa99a; stroke-width: 2; filter: url(#tcgSoftGlow); opacity: 0;
-  offset-path: path("M96 31 A55 55 0 1 0 96 141"); will-change: offset-distance, transform, opacity;
-  animation: tcgTravel 2.15s .55s cubic-bezier(.5,0,.35,1) infinite;
-}
-.tcg-orbit {
-  fill: none; stroke: #143c84; stroke-width: 1; stroke-opacity: .11; stroke-dasharray: 2 7;
-  transform-origin: 95px 86px; animation: tcgOrbit 12s linear infinite;
-}
-@keyframes tcgDraw { to { stroke-dashoffset: 0; } }
-@keyframes tcgTabIn { from { opacity: 0; transform: scale(.35) rotate(-16deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
-@keyframes tcgArcDrift { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(3.5deg); } }
-@keyframes tcgMainSpark {
-  0%, 100% { transform: scale(.82) rotate(0deg); opacity: .72; }
-  45% { transform: scale(1.08) rotate(8deg); opacity: 1; }
-  70% { transform: scale(.96) rotate(2deg); opacity: .9; }
-}
-@keyframes tcgSmallSpark {
-  0%, 100% { transform: scale(.72) rotate(0deg); opacity: .42; }
-  50% { transform: scale(1.14) rotate(14deg); opacity: 1; }
-}
-@keyframes tcgBreath { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.012); } }
-@keyframes tcgTravel {
-  0% { offset-distance: 0%; opacity: 0; transform: scale(.65); }
-  12% { opacity: 1; }
-  68% { opacity: 1; transform: scale(1); }
-  100% { offset-distance: 100%; opacity: 0; transform: scale(.65); }
-}
-@keyframes tcgOrbit { to { transform: rotate(360deg); } }
+/* ---- Animated loading mark: the product cube, shared by every splash screen ---- */
+.loader-mark { width: clamp(130px, 15vw, 170px); max-width: 60vw; margin: 0 auto 22px; }
+.loader-mark svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lm-cube { transform-origin: 80px 80px; will-change: transform; animation: lmFloat 3.8s cubic-bezier(.45,0,.3,1) infinite; }
+.lm-face { opacity: 0; animation: lmFaceIn .6s cubic-bezier(.22,1,.36,1) forwards; }
+.lm-top { fill: #39acff; --from: translateY(-18px); animation-delay: .1s; }
+.lm-left { fill: #174263; --from: translate(-16px, 10px); animation-delay: .25s; }
+.lm-right { fill: #8ed1fc; --from: translate(16px, 10px); animation-delay: .4s; }
+.lm-orbit { fill: none; stroke: #174263; stroke-width: 1; stroke-opacity: .16; stroke-dasharray: 2 7; }
+.lm-runner { fill: #fff; stroke: #1766a6; stroke-width: 2; transform-origin: 80px 80px; animation: lmOrbit 3.2s cubic-bezier(.5,.1,.5,.9) infinite; }
+@keyframes lmFaceIn { from { opacity: 0; transform: var(--from); } to { opacity: 1; transform: none; } }
+@keyframes lmFloat { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-4px); } }
+@keyframes lmOrbit { to { transform: rotate(360deg); } }
 
-/* tcgdigital wordmark — the brand line under the animated mark (matches career loader) */
+/* product wordmark — the brand line under the animated mark */
 .cc-wordmark {
   margin: 0; color: #143c84; letter-spacing: -.055em; line-height: 1;
   font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 760;
 }
-.cc-wordmark span { font-weight: 460; }
+.cc-wordmark span { margin-left: .22em; font-weight: 460; }
 .cc-welcome {
   margin: 28px 0 0; max-width: 760px; color: #142947; letter-spacing: -.025em;
   font-size: clamp(1.28rem, 2.5vw, 1.75rem); font-weight: 700; line-height: 1.2; text-wrap: balance;
@@ -430,8 +390,8 @@ a.stat-card.link:hover { transform: translateY(-2px); border-color: var(--accent
 @media (prefers-reduced-motion: reduce) { .inline-loader circle { animation: none; opacity: .75; } }
 
 .cc-bar { position: relative; width: min(190px, 54vw); height: 2px; margin: 26px auto 0; border-radius: 999px; background: #e3eaf1; overflow: hidden; }
-.cc-bar > i { display: block; position: absolute; inset: 0; width: 44%; border-radius: inherit; background: linear-gradient(90deg, transparent, #00a68a, #f4bd3e, transparent); animation: cc-slide 1.6s cubic-bezier(.65,0,.35,1) infinite; }
-.cc-bar.done > i { width: 100%; animation: none; transform: none; background: linear-gradient(90deg, #00a68a, #f4bd3e); transition: width .4s ease; }
+.cc-bar > i { display: block; position: absolute; inset: 0; width: 44%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--accent), var(--sky), transparent); animation: cc-slide 1.6s cubic-bezier(.65,0,.35,1) infinite; }
+.cc-bar.done > i { width: 100%; animation: none; transform: none; background: linear-gradient(90deg, var(--accent), var(--sky)); transition: width .4s ease; }
 @keyframes cc-slide { from { transform: translateX(-120%); } to { transform: translateX(310%); } }
 /* Wraps all dashboard sections. Must re-supply the vertical rhythm here — the sections
    are nested one level below .page, so .page's flex `gap` no longer reaches them. */
@@ -445,8 +405,8 @@ a.stat-card.link:hover { transform: translateY(-2px); border-color: var(--accent
   padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
            max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   background:
-    radial-gradient(circle at 50% 34%, rgba(0,166,138,.09), transparent 27%),
-    radial-gradient(circle at 58% 40%, rgba(244,189,62,.08), transparent 19%),
+    radial-gradient(circle at 50% 34%, rgba(57,172,255,.10), transparent 27%),
+    radial-gradient(circle at 58% 40%, rgba(23,102,166,.06), transparent 19%),
     linear-gradient(rgba(20,60,132,.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(20,60,132,.025) 1px, transparent 1px),
     linear-gradient(180deg, #ffffff 0%, #f5f9fc 100%);
@@ -462,11 +422,10 @@ a.stat-card.link:hover { transform: translateY(-2px); border-color: var(--accent
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tcg-body, .tcg-arc, .tcg-tab, .tcg-spark, .tcg-runner, .tcg-orbit, .cc-bar > i { animation: none !important; }
-  /* keep a readable static mark: arc fully drawn, tabs shown, runner hidden */
-  .tcg-arc { stroke-dashoffset: 0; }
-  .tcg-tab { opacity: 1; }
-  .tcg-runner { display: none; }
+  .lm-cube, .lm-face, .lm-runner, .cc-bar > i { animation: none !important; }
+  /* keep a readable static mark: cube assembled, runner hidden */
+  .lm-face { opacity: 1; }
+  .lm-runner { display: none; }
   .cc-loader, .cc-loader.leaving, .cc-line, .cc-reveal, .brand-boot, .route-view { animation: none; }
 }
 .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -1008,7 +967,7 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
 .pk-fbdone { display: inline-flex; align-items: center; gap: 3px; font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; padding: 2px 7px; border-radius: 5px; background: var(--pos-soft); color: var(--pos); }
 
 /* ==========================================================================
-   Careers landing page — TCG Digital loader + hero (mockup: tcgdigital-careers-loader)
+   Careers landing page — loader + hero
    ========================================================================== */
 .lp { --lp-navy: #143c84; --lp-deep: #0e2e69; --lp-teal: #00a68a; --lp-gold: #f4bd3e;
   --lp-ink: #13233b; --lp-muted: #617087; --lp-line: #e3eaf1;
@@ -1017,8 +976,8 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
 .lp-loader {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px;
   background:
-    radial-gradient(circle at 50% 34%, rgba(0,166,138,.09), transparent 27%),
-    radial-gradient(circle at 58% 40%, rgba(244,189,62,.08), transparent 19%),
+    radial-gradient(circle at 50% 34%, rgba(57,172,255,.10), transparent 27%),
+    radial-gradient(circle at 58% 40%, rgba(23,102,166,.06), transparent 19%),
     linear-gradient(180deg, #ffffff 0%, #f5f9fc 100%);
   transition: opacity .58s cubic-bezier(.4,0,.2,1), visibility 0s linear .58s;
 }
@@ -1037,58 +996,8 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
   transition: opacity .5s ease, transform .58s cubic-bezier(.22,1,.36,1);
 }
 .lp-loader.leaving .lp-loader-inner { opacity: 0; transform: translateY(-8px) scale(.975); }
-.lp-mark { width: clamp(150px, 19vw, 205px); margin: 0 auto 18px; }
-.lp-mark svg { width: 100%; height: auto; display: block; overflow: visible; }
-/* Careers loader mark animation — kept in the global stylesheet (parsed once) so it stays
-   GPU-smooth, matching the dashboard TcgLoader. (Previously injected per-instance inside the
-   SVG, which re-ran on every parent re-render and made the animation stutter.) */
-.lp-mark .loader-mark { transform-origin: 95px 86px; will-change: transform; animation: lpMarkBreath 3.8s cubic-bezier(.45,0,.3,1) infinite; }
-.lp-mark .gear-arc {
-  fill: none; stroke: url(#lpGearGradient); stroke-width: 23; stroke-linecap: square;
-  stroke-dasharray: 244; stroke-dashoffset: 244; transform-origin: 95px 86px;
-  will-change: stroke-dashoffset, transform;
-  animation: lpDrawArc 1.25s cubic-bezier(.65,0,.2,1) forwards, lpArcDrift 5.5s 1.25s ease-in-out infinite;
-}
-.lp-mark .gear-tab {
-  fill: url(#lpGearGradient); opacity: 0; transform-box: fill-box; transform-origin: center;
-  animation: lpTabIn .48s cubic-bezier(.22,1,.36,1) forwards;
-}
-.lp-mark .tab-1 { animation-delay: .18s; }
-.lp-mark .tab-2 { animation-delay: .30s; }
-.lp-mark .tab-3 { animation-delay: .42s; }
-.lp-mark .tab-4 { animation-delay: .54s; }
-.lp-mark .tab-5 { animation-delay: .66s; }
-.lp-mark .spark { transform-box: fill-box; transform-origin: center; will-change: transform, opacity; }
-.lp-mark .spark-main { fill: url(#lpGoldGradient); filter: url(#lpGoldGlow); animation: lpMainSpark 2.2s cubic-bezier(.4,0,.2,1) infinite; }
-.lp-mark .spark-small { fill: #173f91; animation: lpSmallSpark 2.2s cubic-bezier(.4,0,.2,1) infinite; }
-.lp-mark .spark-small.s2 { animation-delay: -.72s; }
-.lp-mark .spark-small.s3 { animation-delay: -1.42s; }
-.lp-mark .runner {
-  fill: #ffffff; stroke: #0fa99a; stroke-width: 2; filter: url(#lpSoftGlow); opacity: 0;
-  offset-path: path("M96 31 A55 55 0 1 0 96 141"); will-change: offset-distance, transform, opacity;
-  animation: lpTravel 2.15s .55s cubic-bezier(.5,0,.35,1) infinite;
-}
-.lp-mark .orbit {
-  fill: none; stroke: #143c84; stroke-width: 1; stroke-opacity: .11; stroke-dasharray: 2 7;
-  transform-origin: 95px 86px; animation: lpOrbitSpin 12s linear infinite;
-}
-@keyframes lpDrawArc { to { stroke-dashoffset: 0; } }
-@keyframes lpTabIn { from { opacity: 0; transform: scale(.35) rotate(-16deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
-@keyframes lpArcDrift { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(3.5deg); } }
-@keyframes lpMainSpark { 0%,100% { transform: scale(.82) rotate(0deg); opacity: .72; } 45% { transform: scale(1.08) rotate(8deg); opacity: 1; } 70% { transform: scale(.96) rotate(2deg); opacity: .9; } }
-@keyframes lpSmallSpark { 0%,100% { transform: scale(.72) rotate(0deg); opacity: .42; } 50% { transform: scale(1.14) rotate(14deg); opacity: 1; } }
-@keyframes lpMarkBreath { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.012); } }
-@keyframes lpTravel { 0% { offset-distance: 0%; opacity: 0; transform: scale(.65); } 12% { opacity: 1; } 68% { opacity: 1; transform: scale(1); } 100% { offset-distance: 100%; opacity: 0; transform: scale(.65); } }
-@keyframes lpOrbitSpin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .lp-mark .loader-mark, .lp-mark .gear-arc, .lp-mark .gear-tab,
-  .lp-mark .spark, .lp-mark .runner, .lp-mark .orbit { animation: none !important; }
-  .lp-mark .gear-arc { stroke-dashoffset: 0; }
-  .lp-mark .gear-tab { opacity: 1; }
-  .lp-mark .runner { display: none; }
-}
 .lp-wordmark { color: var(--lp-navy); font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 760; letter-spacing: -.055em; line-height: 1; }
-.lp-wordmark span { font-weight: 460; }
+.lp-wordmark span { margin-left: .22em; font-weight: 460; }
 .lp-title { margin: 28px 0 0; font-size: clamp(1.28rem, 2.5vw, 1.75rem); letter-spacing: -.025em; color: #142947; font-weight: 800; }
 .lp-msg-wrap { min-height: 34px; margin-top: 10px; display: grid; place-items: center; }
 .lp-msg { margin: 0; color: var(--lp-muted); font-size: clamp(.95rem, 1.6vw, 1.08rem); transition: opacity .2s ease, transform .2s ease; }
@@ -1096,7 +1005,7 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
 .lp-progress { position: relative; width: min(190px, 54vw); height: 2px; margin: 26px auto 0; overflow: hidden; border-radius: 999px; background: #e3eaf1; }
 .lp-progress::after {
   content: ""; position: absolute; inset: 0; width: 44%; border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--lp-teal), var(--lp-gold), transparent);
+  background: linear-gradient(90deg, transparent, var(--accent), var(--sky), transparent);
   animation: lpProgress 1.6s cubic-bezier(.65,0,.35,1) infinite;
 }
 @keyframes lpProgress { from { transform: translateX(-120%); } to { transform: translateX(310%); } }
@@ -1107,8 +1016,6 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
 .lp-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--lp-navy); }
 .lp-brand-tag { padding: 5px 8px; border: 1px solid #cad7e5; border-radius: 6px; color: #73849a; background: #fff; font-size: 9px; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
 .lp-brand-mark { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 800; background: linear-gradient(135deg, var(--lp-teal), #6dbd69 58%, var(--lp-gold)); }
-/* Official TCG Digital site logo, used in the careers navigation bars. */
-.tcg-site-logo { height: 32px; width: auto; display: block; }
 .lp-nav { margin-left: auto; display: flex; align-items: center; gap: 22px; color: #53647b; font-size: 14px; }
 .lp-nav a { color: inherit; text-decoration: none; }
 .lp-nav a:hover { color: var(--lp-navy); }
@@ -1158,8 +1065,8 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
 }
 
 /* ==========================================================================
-   Candidate careers dashboard — mockup: tcgdigital-career-portal.html
-   All selectors scoped under .cdash so the mockup generic class names
+   Candidate careers dashboard
+   All selectors scoped under .cdash so the generic class names
    (.header/.page/.avatar/.job-card/.apply/.tag) never leak into other pages.
    ========================================================================== */
 .cdash {
@@ -1195,16 +1102,15 @@ a.alert-tile.link:hover { transform: translateY(-2px); border-color: var(--accen
 .cdash .loader.is-leaving { opacity: 0; visibility: hidden; pointer-events: none; }
 .cdash .loader-inner { position: relative; width: min(610px, 100%); text-align: center; transition: opacity .52s ease, transform .58s cubic-bezier(.22,1,.36,1); }
 .cdash .loader.is-leaving .loader-inner { opacity: 0; transform: translateY(-8px) scale(.975); }
-.cdash .loader .lp-mark { width: clamp(150px, 19vw, 205px); margin: 0 auto 14px; }
 .cdash .loader-wordmark { margin: 0; color: var(--navy); font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 780; letter-spacing: -.06em; line-height: 1; }
-.cdash .loader-wordmark span { font-weight: 460; }
+.cdash .loader-wordmark span { margin-left: .22em; font-weight: 460; }
 .cdash .loader-title { margin: 26px 0 0; color: #152b4a; font-size: clamp(1.2rem, 2.4vw, 1.7rem); letter-spacing: -.025em; font-weight: 800; }
 .cdash .loader-message { min-height: 28px; margin: 11px 0 0; color: var(--muted); font-size: clamp(.95rem, 1.7vw, 1.08rem); transition: opacity .2s ease, transform .2s ease; }
 .cdash .loader-message.swap { opacity: 0; transform: translateY(-4px); }
 .cdash .loader-progress { position: relative; width: min(190px, 54vw); height: 2px; margin: 25px auto 0; overflow: hidden; border-radius: 999px; background: #e3eaf1; }
 .cdash .loader-progress::after {
   content: ""; position: absolute; inset: 0; width: 44%; border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--teal), var(--gold), transparent);
+  background: linear-gradient(90deg, transparent, var(--accent), var(--sky), transparent);
   animation: cdashProgress 1.6s cubic-bezier(.65,0,.35,1) infinite;
 }
 @keyframes cdashProgress { from { transform: translateX(-120%); } to { transform: translateX(310%); } }

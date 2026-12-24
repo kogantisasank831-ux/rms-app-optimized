@@ -45,9 +45,9 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="TCG Digital RMS API",
+        title=f"{settings.PRODUCT_NAME} API",
         version="0.1.0",
-        description="Recruitment Management System — hackathon build (Team T-07).",
+        description="Recruitment Management System.",
         lifespan=lifespan,
     )
 
