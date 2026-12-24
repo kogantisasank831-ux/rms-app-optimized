@@ -280,6 +280,15 @@ async def create_application(db: AsyncSession, user: User, rrf_id: str, candidat
             before_state={"stage": "APPLIED"}, after_state={"stage": "SCREENING"},
         )
 
+    if user.role_code == "CANDIDATE":  # applied on the careers page, so no staff member knows yet
+        # The requisition's own recruiter, or every HR user when none is assigned.
+        recruiters = [rrf.hr_rep_user_id] if rrf.hr_rep_user_id else await user_repo.active_ids_by_role(db, "HR")
+        for uid in {rrf.created_by, *recruiters}:
+            await notification_service.notify(
+                db, user_id=uid, title=f"{candidate.full_name} applied for {rrf.position_title}",
+                body=f"{rrf.rrf_code}, through the careers page", link_path=f"/applications/{app.application_id}",
+            )
+
     await db.commit()
 
     # AGENT-1 auto-screen (best-effort; never blocks intake — LLD 6.1). Skipped under tests to
