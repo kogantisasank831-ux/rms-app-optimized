@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+import uuid
 
 from pydantic import BaseModel, Field
 
@@ -12,11 +13,18 @@ class JdManualSave(BaseModel):
     jd_markdown: str = Field(min_length=1)
 
 
+class JdPublicUpdate(BaseModel):
+    """The version to show on the careers page; null hides the description."""
+
+    jd_id: uuid.UUID | None
+
+
 class JdVersionOut(BaseModel):
     jd_id: str
     version_no: int
     jd_markdown: str
     generated_by_agent: bool
+    is_public: bool
     created_by: str
     created_at: datetime.datetime
 

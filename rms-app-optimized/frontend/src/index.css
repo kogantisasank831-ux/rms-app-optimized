@@ -640,6 +640,11 @@ a.kpi-link:hover .kpi-go { color: var(--accent); }
 .jd-code { font-size: .82rem; flex: none; }
 .jd-layout { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 24px; align-items: start; }
 .jd-main { min-width: 0; }
+.jd-text { font-size: .9rem; line-height: 1.65; color: var(--ink-soft); overflow-wrap: anywhere; }
+.jd-text :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 6px; font-size: .95rem; color: var(--ink); }
+.jd-text > :first-child { margin-top: 0; }
+.jd-text p { margin: 0 0 10px; }
+.jd-text :is(ul, ol) { margin: 0 0 10px; padding-left: 20px; }
 .jd-panel { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 26px 28px; }
 .jd-side { position: sticky; top: 84px; }
 .jd-apply { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; }

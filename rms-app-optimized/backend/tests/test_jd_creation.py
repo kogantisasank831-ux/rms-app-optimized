@@ -179,3 +179,72 @@ async def test_interviewer_cannot_read_jd() -> None:
         r = await c.get(f"/api/v1/rrfs/{rrf_id}/jd", headers={"Authorization": f"Bearer {iv}"})
         assert r.status_code == 403
         assert r.json()["error"]["code"] == "RMS-E-4031"
+
+
+async def _save(c: httpx.AsyncClient, token: str, rrf_id: str, markdown: str) -> str:
+    r = await c.post(
+        f"/api/v1/rrfs/{rrf_id}/jd", json={"jd_markdown": markdown},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["data"]["jd_id"]
+
+
+async def test_only_the_published_jd_reaches_the_careers_page() -> None:
+    async with _client() as c:
+        hm, hr, bu = await _token(c, HM), await _token(c, HR), await _token(c, BUHEAD)
+        rrf_id = await _create_rrf(c, hm)
+        first = await _save(c, hm, rrf_id, "## Role Summary\nFirst version.")
+        second = await _save(c, hm, rrf_id, "INTERNAL second draft")
+        rrf = (await c.get(f"/api/v1/rrfs/{rrf_id}", headers={"Authorization": f"Bearer {hm}"})).json()["data"]
+        page = f"/api/v1/careers/jobs/{rrf['job_code']}"
+
+        async def publish(token: str, jd_id: str | None, rid: str = rrf_id) -> httpx.Response:
+            return await c.put(
+                f"/api/v1/rrfs/{rid}/jd/public", json={"jd_id": jd_id},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        assert (await publish(hm, first)).status_code == 200
+        assert (await c.get(page)).status_code == 404  # not approved yet, so not public
+
+        for token, action in ((hm, "SUBMIT"), (bu, "APPROVE")):
+            r = await c.post(
+                f"/api/v1/rrfs/{rrf_id}/transition", json={"action": action, "comment": "ok"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert r.status_code == 200, r.text
+
+        r = await c.get(page)
+        assert r.json()["data"]["jd_markdown"] == "## Role Summary\nFirst version."
+        assert "INTERNAL" not in r.text and "TIBCO" not in r.text  # draft, justification
+
+        r = await publish(hr, second)
+        assert [v["is_public"] for v in r.json()["data"]] == [True, False]
+        assert (await c.get(page)).json()["data"]["jd_markdown"] == "INTERNAL second draft"
+
+        # a newer version does not replace the published one by itself
+        await _save(c, hm, rrf_id, "third")
+        assert (await c.get(page)).json()["data"]["jd_markdown"] == "INTERNAL second draft"
+
+        assert (await publish(hr, None)).status_code == 200
+        assert (await c.get(page)).json()["data"]["jd_markdown"] is None
+
+        assert (await publish(bu, first)).status_code == 403
+        other = await _create_rrf(c, hm)
+        assert (await publish(hm, first, other)).status_code == 404
+
+
+def test_jd_prompt_leaves_out_internal_facts() -> None:
+    from app.agents.jd_creation import build_user_prompt
+
+    prompt = build_user_prompt(
+        {
+            "position_title": "Dev", "positions_count": 1, "assignment_location": "Pune",
+            "project_name": "Smart Load", "project_type": "T_AND_M", "min_experience_years": 2,
+            "wfh_allowed": True, "reporting_to": "Asha Rao", "justification": "billable backfill",
+        },
+        [],
+    )
+    for internal in ("T_AND_M", "Asha Rao", "billable"):
+        assert internal not in prompt

@@ -13,6 +13,7 @@ export interface JobDetail extends Job {
   base_location: string | null;
   shift_hours: string | null;
   education_qualification: string | null;
+  jd_markdown?: string | null;  // published JD; absent in copies cached before it existed
   description: string | null;
   responsibilities: string[];
   essential_skills: string[];   // required

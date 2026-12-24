@@ -36,19 +36,18 @@ def _skill_line(skills: list[dict], req_type: str) -> str:
 
 
 def build_user_prompt(rrf: dict, skills: list[dict]) -> str:
-    """USER template per LLD 6.3. Only JD-relevant facts are sent (no internal ids/audit)."""
+    """USER template per LLD 6.3. Only facts a candidate may see are sent, because
+    the result can be published: no ids, justification, contract type or manager names."""
     facts = {
         "position_title": rrf["position_title"],
         "positions_count": rrf["positions_count"],
         "assignment_location": rrf["assignment_location"],
         "base_location": rrf.get("base_location"),
         "project_name": rrf["project_name"],
-        "project_type": rrf["project_type"],
         "min_experience_years": rrf["min_experience_years"],
         "education_qualification": rrf.get("education_qualification"),
         "wfh_allowed": rrf["wfh_allowed"],
         "shift_hours": rrf.get("shift_hours"),
-        "reporting_to": rrf.get("reporting_to"),
         "scope_of_work": rrf.get("scope_of_work"),
         "responsibilities": rrf.get("responsibilities"),
     }
@@ -58,7 +57,8 @@ def build_user_prompt(rrf: dict, skills: list[dict]) -> str:
         f"desired_skills: {_skill_line(skills, 'DESIRED')}\n"
         "Sections required in jd_markdown: Role Summary, Key Responsibilities, Essential Skills, "
         "Desired Skills, Qualifications & Experience, Engagement Details "
-        "(location/WFH/shift/project type).\n"
+        "(location/WFH/shift). The page already shows the position title, so do not repeat it as "
+        "a heading.\n"
         'Output JSON schema: {"jd_markdown": str, "seo_title": str, "keywords": [str]}'
     )
 

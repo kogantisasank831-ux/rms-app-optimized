@@ -6,6 +6,7 @@ import {
   generateJd,
   getJdVersions,
   saveJd,
+  setPublicJd,
   type JdVersion,
 } from "../api/endpoints/rrfs";
 import { useAuth } from "../auth/AuthContext";
@@ -16,7 +17,7 @@ const WRITE_ROLES = ["ADMIN", "HR", "HIRING_MANAGER"];
 /**
  * JD versions panel for the RRF detail page (T-203). Generates a JD via the jd_creation agent,
  * shows version history (agent vs. manual), and lets HM/HR hand-edit and save a new version
- * before submission. Read-only for roles outside WRITE_ROLES (e.g. BU_HEAD).
+ * before submission. One version at a time can be shown on the public careers page. Read-only for roles outside WRITE_ROLES (e.g. BU_HEAD).
  */
 export function JdPanel({ rrfId }: { rrfId: string }) {
   const { user } = useAuth();
@@ -54,6 +55,16 @@ export function JdPanel({ rrfId }: { rrfId: string }) {
     onSuccess: afterWrite,
     onError: (e) => setError((e as unknown as ApiError).message ?? "Save failed"),
   });
+
+  const publicM = useMutation({
+    mutationFn: (jdId: string | null) => setPublicJd(rrfId, jdId),
+    onSuccess: (all) => {
+      setError(null);
+      qc.setQueryData(["jd", rrfId], all);
+    },
+    onError: (e) => setError((e as unknown as ApiError).message ?? "Could not update the careers page"),
+  });
+  const publicVersion = versions.find((v) => v.is_public);
 
   return (
     <AgentResultCard
@@ -96,11 +107,17 @@ export function JdPanel({ rrfId }: { rrfId: string }) {
                   }}
                   title={new Date(v.created_at).toLocaleString()}
                 >
-                  v{v.version_no} · {v.generated_by_agent ? "AI" : "manual"}
+                  v{v.version_no} · {v.generated_by_agent ? "AI" : "manual"}{v.is_public ? " · public" : ""}
                 </button>
               );
             })}
           </div>
+
+          <p style={{ margin: "0 0 14px", color: "var(--muted)", fontSize: "0.85rem" }}>
+            {publicVersion
+              ? `Candidates see v${publicVersion.version_no} on the careers page while this role is open.`
+              : "Candidates don't see any of these versions yet."}
+          </p>
 
           {editing ? (
             <>
@@ -151,16 +168,24 @@ export function JdPanel({ rrfId }: { rrfId: string }) {
                 {selected?.jd_markdown}
               </pre>
               {canWrite && selected && (
-                <button
-                  onClick={() => {
-                    setDraft(selected.jd_markdown);
-                    setEditing(true);
-                    setError(null);
-                  }}
-                  style={{ marginTop: 12, background: "#eef2fb", color: "var(--brand)" }}
-                >
-                  Edit
-                </button>
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  <button
+                    onClick={() => publicM.mutate(selected.is_public ? null : selected.jd_id)}
+                    disabled={publicM.isPending}
+                  >
+                    {selected.is_public ? "Hide from careers page" : "Show on careers page"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setDraft(selected.jd_markdown);
+                      setEditing(true);
+                      setError(null);
+                    }}
+                    style={{ background: "#eef2fb", color: "var(--brand)" }}
+                  >
+                    Edit
+                  </button>
+                </div>
               )}
             </>
           )}
