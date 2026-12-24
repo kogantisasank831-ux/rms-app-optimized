@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: rms-app-optimized/backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: rms
+          POSTGRES_USER: rms
+          POSTGRES_PASSWORD: rms-local-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rms -d rms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway values: these match the defaults in docker-compose.yml.
+      # ANTHROPIC_API_KEY is left out on purpose, so the tests use canned AI answers and cost nothing.
+      APP_ENV: test
+      DATABASE_URL: postgresql+asyncpg://rms:rms-local-password@localhost:5432/rms
+      PG_SCHEMA: schema_07
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ACCESS_KEY: rmsminio
+      MINIO_SECRET_KEY: rms-minio-local-password
+      MINIO_BUCKET: rms
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: rms-app-optimized/backend/requirements*.txt
+      - name: Start file storage
+        working-directory: rms-app-optimized
+        run: |
+          docker compose up -d --wait minio
+          docker compose run --rm minio-init
+      - name: Install PDF libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Create tables and demo data
+        run: |
+          alembic upgrade head
+          python -m app.db.seed
+      - name: Run tests
+        run: python -m pytest
+
+  frontend:
+    name: Frontend type check and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rms-app-optimized/frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rms-app-optimized/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build

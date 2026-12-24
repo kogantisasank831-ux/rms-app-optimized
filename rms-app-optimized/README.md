@@ -30,6 +30,8 @@ cd backend && pip install -r requirements-dev.txt && python -m pytest   # needs 
 cd frontend && npm ci && npm run typecheck && npm run build
 ```
 
+GitHub runs both on every pull request (`../.github/workflows/tests.yml`).
+
 Without `ANTHROPIC_API_KEY` the tests use canned AI answers; with it they call Claude.
 
 ## Branding
